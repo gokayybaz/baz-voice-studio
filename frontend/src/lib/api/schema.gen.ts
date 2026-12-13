@@ -27,6 +27,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anlık kaynak kullanımı (CPU, bellek, disk, GPU)
+         * @description API süreci kaynakları periyodik olarak örnekler ve son ölçümü döndürür.
+         *     Ölçülemeyen bir değer **asla tahmin edilmez**: alan `null` olur ve nedeni
+         *     `unavailable` listesinde yer alır (ör. Apple Silicon'da GPU kullanımı yönetici
+         *     yetkisi olmadan okunamaz).
+         */
+        get: operations["getSystemResources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI engine durumu ve tespit ettiği cihazlar
+         * @description Backend, AI engine'in sağlık ucunu çağırır ve sonucu özetler. Engine
+         *     erişilemiyorsa yanıt yine 200'dür; `status` nedeni belirtir ve cihaz bilgisi `null` olur.
+         */
+        get: operations["getEngineStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Canlı olay akışı (Server-Sent Events)
+         * @description `text/event-stream`. Her mesajın `event` alanı olay türü, `id` alanı olay kimliği,
+         *     `data` alanı bir `StreamEvent` (JSON) içerir.
+         *
+         *     - `system.resources`: yaklaşık 2 sn'de bir; `data` bir `Resources`.
+         *     - Olay veriyolundaki diğer olaylar (ör. `system.ping.completed`) olduğu gibi iletilir.
+         *       Redis erişilemezse bu olaylar gelmez, kaynak ölçümleri gelmeye devam eder.
+         *     - 15 sn'de bir `:` ile başlayan yorum satırı (bağlantıyı canlı tutar).
+         */
+        get: operations["streamEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -95,6 +165,141 @@ export interface components {
             data: components["schemas"]["Health"];
             meta: components["schemas"]["Meta"];
         };
+        UnavailableMetric: {
+            /**
+             * @description Ölçülemeyen alanın yolu
+             * @example gpu.usage_percent
+             * @example memory.pressure
+             */
+            metric: string;
+            /** @description Neden ölçülemediği (Türkçe) */
+            reason: string;
+        };
+        LoadAverage: {
+            /** Format: double */
+            one: number;
+            /** Format: double */
+            five: number;
+            /** Format: double */
+            fifteen: number;
+        };
+        CpuStats: {
+            /**
+             * Format: double
+             * @description Son örnekleme aralığındaki ortalama; ilk aralık dolana kadar `null`
+             */
+            usage_percent: number | null;
+            logical_cores: number;
+            physical_cores: number | null;
+            model: string;
+            load_average: components["schemas"]["LoadAverage"] | null;
+        };
+        /**
+         * @description İşletim sisteminin bildirdiği bellek baskısı (macOS `kern.memorystatus_vm_pressure_level`)
+         * @enum {string}
+         */
+        MemoryPressure: "normal" | "warning" | "critical";
+        MemoryStats: {
+            /** Format: int64 */
+            total_bytes: number;
+            /**
+             * Format: int64
+             * @description `total_bytes - available_bytes`
+             */
+            used_bytes: number;
+            /**
+             * Format: int64
+             * @description Uygulamalara takas yapılmadan verilebilecek bellek
+             */
+            available_bytes: number;
+            /** Format: double */
+            used_percent: number;
+            /** Format: int64 */
+            swap_total_bytes: number;
+            /** Format: int64 */
+            swap_used_bytes: number;
+            pressure: components["schemas"]["MemoryPressure"] | null;
+        };
+        DiskStats: {
+            /** @description Kullanımı raporlanan dosya sistemindeki dizin (API'nin çalışma dizini) */
+            path: string;
+            /** Format: int64 */
+            total_bytes: number;
+            /** Format: int64 */
+            free_bytes: number;
+            /** Format: double */
+            used_percent: number;
+        };
+        GpuStats: {
+            /** Format: double */
+            usage_percent: number | null;
+        };
+        Resources: {
+            /** Format: date-time */
+            measured_at: string;
+            sample_interval_ms: number;
+            cpu: components["schemas"]["CpuStats"];
+            memory: components["schemas"]["MemoryStats"];
+            disk: components["schemas"]["DiskStats"] | null;
+            gpu: components["schemas"]["GpuStats"];
+            unavailable: components["schemas"]["UnavailableMetric"][];
+        };
+        ResourcesResponse: {
+            data: components["schemas"]["Resources"];
+            meta: components["schemas"]["Meta"];
+        };
+        /**
+         * @description `not_configured`: `BAZ_ENGINE_TOKEN` tanımlı değil. `unauthorized`: token reddedildi.
+         *     `unreachable`: engine yanıt vermiyor.
+         * @enum {string}
+         */
+        EngineReachability: "ok" | "unreachable" | "unauthorized" | "not_configured";
+        /** @enum {string} */
+        DeviceBackend: "mps" | "mlx" | "cuda" | "cpu";
+        EngineBackend: {
+            name: components["schemas"]["DeviceBackend"];
+            available: boolean;
+            reason: string | null;
+        };
+        EngineHardware: {
+            os: string;
+            os_version: string;
+            machine: string;
+            cpu_model: string;
+            /** Format: int64 */
+            total_memory_bytes: number;
+            unified_memory: boolean;
+            gpu_names: string[];
+        };
+        EngineStatus: {
+            status: components["schemas"]["EngineReachability"];
+            version: string | null;
+            preferred_device: components["schemas"]["DeviceBackend"] | null;
+            backends: components["schemas"]["EngineBackend"][];
+            hardware: components["schemas"]["EngineHardware"] | null;
+        };
+        EngineStatusResponse: {
+            data: components["schemas"]["EngineStatus"];
+            meta: components["schemas"]["Meta"];
+        };
+        /** @description SSE `data` satırındaki zarf (olay veriyolu ile aynı biçim). */
+        StreamEvent: {
+            id: string;
+            /**
+             * @example system.resources
+             * @example system.ping.completed
+             */
+            type: string;
+            /**
+             * @example api
+             * @example worker
+             */
+            source: string;
+            /** Format: date-time */
+            time: string;
+            /** @description Olaya özgü veri; `system.resources` için `Resources`. */
+            data: unknown;
+        };
     };
     responses: {
         /** @description Standart hata yanıtı */
@@ -144,6 +349,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSystemResources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Son ölçüm */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourcesResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getEngineStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Engine durumu */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineStatusResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    streamEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Olay akışı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             default: components["responses"]["Error"];

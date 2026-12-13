@@ -43,6 +43,54 @@ func (e CheckResultStatus) Valid() bool {
 	}
 }
 
+// Defines values for DeviceBackend.
+const (
+	DeviceCPU  DeviceBackend = "cpu"
+	DeviceCUDA DeviceBackend = "cuda"
+	DeviceMLX  DeviceBackend = "mlx"
+	DeviceMPS  DeviceBackend = "mps"
+)
+
+// Valid indicates whether the value is a known member of the DeviceBackend enum.
+func (e DeviceBackend) Valid() bool {
+	switch e {
+	case DeviceCPU:
+		return true
+	case DeviceCUDA:
+		return true
+	case DeviceMLX:
+		return true
+	case DeviceMPS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EngineReachability.
+const (
+	EngineNotConfigured EngineReachability = "not_configured"
+	EngineOK            EngineReachability = "ok"
+	EngineUnauthorized  EngineReachability = "unauthorized"
+	EngineUnreachable   EngineReachability = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the EngineReachability enum.
+func (e EngineReachability) Valid() bool {
+	switch e {
+	case EngineNotConfigured:
+		return true
+	case EngineOK:
+		return true
+	case EngineUnauthorized:
+		return true
+	case EngineUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthService.
 const (
 	BazApi HealthService = "baz-api"
@@ -79,6 +127,27 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for MemoryPressure.
+const (
+	MemoryPressureCritical MemoryPressure = "critical"
+	MemoryPressureNormal   MemoryPressure = "normal"
+	MemoryPressureWarning  MemoryPressure = "warning"
+)
+
+// Valid indicates whether the value is a known member of the MemoryPressure enum.
+func (e MemoryPressure) Valid() bool {
+	switch e {
+	case MemoryPressureCritical:
+		return true
+	case MemoryPressureNormal:
+		return true
+	case MemoryPressureWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // CheckResult defines model for CheckResult.
 type CheckResult struct {
 	// Critical Başarısız olursa servis `down` sayılır
@@ -102,6 +171,70 @@ type CheckResultError string
 
 // CheckResultStatus defines model for CheckResult.Status.
 type CheckResultStatus string
+
+// CpuStats defines model for CpuStats.
+type CpuStats struct {
+	LoadAverage   *LoadAverage `json:"load_average"`
+	LogicalCores  int          `json:"logical_cores"`
+	Model         string       `json:"model"`
+	PhysicalCores *int         `json:"physical_cores"`
+
+	// UsagePercent Son örnekleme aralığındaki ortalama; ilk aralık dolana kadar `null`
+	UsagePercent *float64 `json:"usage_percent"`
+}
+
+// DeviceBackend defines model for DeviceBackend.
+type DeviceBackend string
+
+// DiskStats defines model for DiskStats.
+type DiskStats struct {
+	FreeBytes int64 `json:"free_bytes"`
+
+	// Path Kullanımı raporlanan dosya sistemindeki dizin (API'nin çalışma dizini)
+	Path        string  `json:"path"`
+	TotalBytes  int64   `json:"total_bytes"`
+	UsedPercent float64 `json:"used_percent"`
+}
+
+// EngineBackend defines model for EngineBackend.
+type EngineBackend struct {
+	Available bool          `json:"available"`
+	Name      DeviceBackend `json:"name"`
+	Reason    *string       `json:"reason"`
+}
+
+// EngineHardware defines model for EngineHardware.
+type EngineHardware struct {
+	CpuModel         string   `json:"cpu_model"`
+	GpuNames         []string `json:"gpu_names"`
+	Machine          string   `json:"machine"`
+	Os               string   `json:"os"`
+	OsVersion        string   `json:"os_version"`
+	TotalMemoryBytes int64    `json:"total_memory_bytes"`
+	UnifiedMemory    bool     `json:"unified_memory"`
+}
+
+// EngineReachability `not_configured`: `BAZ_ENGINE_TOKEN` tanımlı değil. `unauthorized`: token reddedildi.
+// `unreachable`: engine yanıt vermiyor.
+type EngineReachability string
+
+// EngineStatus defines model for EngineStatus.
+type EngineStatus struct {
+	Backends        []EngineBackend `json:"backends"`
+	Hardware        *EngineHardware `json:"hardware"`
+	PreferredDevice *DeviceBackend  `json:"preferred_device"`
+
+	// Status `not_configured`: `BAZ_ENGINE_TOKEN` tanımlı değil. `unauthorized`: token reddedildi.
+	// `unreachable`: engine yanıt vermiyor.
+	Status  EngineReachability `json:"status"`
+	Version *string            `json:"version"`
+}
+
+// EngineStatusResponse defines model for EngineStatusResponse.
+type EngineStatusResponse struct {
+	Data EngineStatus `json:"data"`
+	Meta Meta         `json:"meta"`
+}
 
 // ErrorBody defines model for ErrorBody.
 type ErrorBody struct {
@@ -135,6 +268,11 @@ type ErrorResponse struct {
 	Error ErrorBody `json:"error"`
 }
 
+// GpuStats defines model for GpuStats.
+type GpuStats struct {
+	UsagePercent *float64 `json:"usage_percent"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Checks        []CheckResult `json:"checks"`
@@ -158,9 +296,75 @@ type HealthResponse struct {
 // HealthStatus defines model for HealthStatus.
 type HealthStatus string
 
+// LoadAverage defines model for LoadAverage.
+type LoadAverage struct {
+	Fifteen float64 `json:"fifteen"`
+	Five    float64 `json:"five"`
+	One     float64 `json:"one"`
+}
+
+// MemoryPressure İşletim sisteminin bildirdiği bellek baskısı (macOS `kern.memorystatus_vm_pressure_level`)
+type MemoryPressure string
+
+// MemoryStats defines model for MemoryStats.
+type MemoryStats struct {
+	// AvailableBytes Uygulamalara takas yapılmadan verilebilecek bellek
+	AvailableBytes int64           `json:"available_bytes"`
+	Pressure       *MemoryPressure `json:"pressure"`
+	SwapTotalBytes int64           `json:"swap_total_bytes"`
+	SwapUsedBytes  int64           `json:"swap_used_bytes"`
+	TotalBytes     int64           `json:"total_bytes"`
+
+	// UsedBytes `total_bytes - available_bytes`
+	UsedBytes   int64   `json:"used_bytes"`
+	UsedPercent float64 `json:"used_percent"`
+}
+
 // Meta defines model for Meta.
 type Meta struct {
 	RequestId string `json:"request_id"`
+}
+
+// Resources defines model for Resources.
+type Resources struct {
+	Cpu              CpuStats            `json:"cpu"`
+	Disk             *DiskStats          `json:"disk"`
+	Gpu              GpuStats            `json:"gpu"`
+	MeasuredAt       time.Time           `json:"measured_at"`
+	Memory           MemoryStats         `json:"memory"`
+	SampleIntervalMs int                 `json:"sample_interval_ms"`
+	Unavailable      []UnavailableMetric `json:"unavailable"`
+}
+
+// ResourcesResponse defines model for ResourcesResponse.
+type ResourcesResponse struct {
+	Data Resources `json:"data"`
+	Meta Meta      `json:"meta"`
+}
+
+// StreamEvent SSE `data` satırındaki zarf (olay veriyolu ile aynı biçim).
+type StreamEvent struct {
+	// Data Olaya özgü veri; `system.resources` için `Resources`.
+	Data any    `json:"data"`
+	Id   string `json:"id"`
+
+	// Source Examples: api, worker
+	Source string    `json:"source"`
+	Time   time.Time `json:"time"`
+
+	// Type Examples: system.resources, system.ping.completed
+	Type string `json:"type"`
+}
+
+// UnavailableMetric defines model for UnavailableMetric.
+type UnavailableMetric struct {
+	// Metric Ölçülemeyen alanın yolu
+	//
+	// Examples: gpu.usage_percent, memory.pressure
+	Metric string `json:"metric"`
+
+	// Reason Neden ölçülemediği (Türkçe)
+	Reason string `json:"reason"`
 }
 
 // Error defines model for Error.

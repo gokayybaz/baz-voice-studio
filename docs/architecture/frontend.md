@@ -116,6 +116,14 @@ Uygulama (Spike 01.09, `src/components/layout/`):
 - **Erişilebilirlik:** İlk Tab ile "İçeriğe geç" bağlantısı; her sayfada tek `h1`; Playwright + axe ile WCAG 2.2 AA taraması (iki tema, masaüstü ve mobil).
 - **Durum:** İstemci arayüz durumu Zustand'da (`src/stores/ui.ts`).
 
+### Sistem durumu ve canlı veri (Spike 01.10, ADR-022)
+
+- `src/features/system/`: sorgular (`queries.ts`), tek SSE bağlantısı (`event-stream.tsx`), Donanım İzleme (`hardware-monitor.tsx`), kenar çubuğu durum alanı (`sidebar-status.tsx`).
+- `QueryProvider` kök düzende, `EventStreamProvider` stüdyo düzeninde. `system.resources` olayları sorgu önbelleğine yazılır; akış koparsa ölçüm 10 sn'de bir yoklanır.
+- Kenar çubuğu durumu: genel sistem durumu, engine'in tercih ettiği cihaz, RAM yüzdesi. API'ye ulaşılamıyorsa yalnızca "API'ye ulaşılamıyor" yazar; eski değer gösterilmez.
+- Veri bağımlı arayüz bileşen bağlandıktan sonra çizilir (`useMounted`). Sayfa içeriği kabuktan sonra hidrasyona girdiği için önbellek o arada dolmuş olabilir; sunucu HTML'i ile uyuşmazlık böyle önlenir.
+- Biçimlendirme: bellek ikili tabanla (24,0 GB), disk ondalık tabanla (494 GB), sayılar arayüz diline göre.
+
 ### Dil ve adresler (ADR-021)
 
 - `tr` varsayılan ve öneksiz (`/models/explore`), `en` önekli (`/en/models/explore`).

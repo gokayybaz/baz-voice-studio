@@ -38,6 +38,7 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/queue"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/redisx"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/sysmon"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/version"
 )
 
@@ -156,10 +157,24 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 		logger.WarnContext(ctx, "BAZ_ENGINE_TOKEN tanımlı değil; AI engine kullanılamaz ('make setup')")
 	}
 
+	// Kaynak ölçümü: disk kullanımı, API'nin çalıştığı dizinin dosya sistemi için
+	// raporlanır (veri dizini ayarı geldiğinde o dizin kullanılacak).
+	diskPath, err := os.Getwd()
+	if err != nil {
+		diskPath = ""
+	}
+	sampler := sysmon.New(nil, sysmon.DefaultInterval, diskPath, logger)
+	samplerCtx, stopSampler := context.WithCancel(ctx)
+	defer stopSampler()
+	go sampler.Run(samplerCtx)
+
 	deps := app.Deps{
-		DB:     pool,
-		Redis:  app.PingFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
-		Engine: engineClient,
+		DB:         pool,
+		Redis:      app.PingFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
+		Engine:     engineClient,
+		EngineInfo: engineClient,
+		Resources:  sampler,
+		Events:     events.NewBus(rdb, "api", logger),
 	}
 	if cfg.Worker.Embedded {
 		worker, err := startWorker(cfg, rdb, logger)

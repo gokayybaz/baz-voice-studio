@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -32,6 +33,14 @@ type Deps struct {
 	Redis  Pinger // non-critical: queue/events unavailable → degraded
 	Worker Pinger // non-critical, only when the worker runs in this process
 	Engine Pinger // non-critical: AI features unavailable → degraded
+
+	// EngineInfo reports the engine's devices for /system/engine (*engine.Client).
+	EngineInfo system.EngineReporter
+	// Resources feeds /system/resources and the SSE stream (*sysmon.Sampler).
+	// Without it neither route is mounted.
+	Resources system.ResourceFeed
+	// Events forwards bus events to the SSE stream (*events.Bus). Optional.
+	Events system.EventSubscriber
 }
 
 // PingFunc adapts a function to Pinger.
@@ -45,6 +54,10 @@ type App struct {
 	cfg    config.Config
 	logger *slog.Logger
 	server *http.Server
+	deps   Deps
+	// shuttingDown is closed when graceful shutdown starts, ending SSE streams
+	// (Shutdown does not cancel the contexts of long-lived requests).
+	shuttingDown chan struct{}
 }
 
 // New builds the application and its HTTP handler.
@@ -64,7 +77,7 @@ func New(cfg config.Config, logger *slog.Logger, deps Deps) *App {
 	}
 	health := system.NewService(version.Version, version.Commit, time.Now(), checks...).WithLogger(logger)
 
-	a := &App{cfg: cfg, logger: logger}
+	a := &App{cfg: cfg, logger: logger, deps: deps, shuttingDown: make(chan struct{})}
 	a.server = &http.Server{
 		Handler:           a.router(health),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -73,6 +86,8 @@ func New(cfg config.Config, logger *slog.Logger, deps Deps) *App {
 		// uploads and long-lived SSE streams need per-route control.
 		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
 	}
+	var once sync.Once
+	a.server.RegisterOnShutdown(func() { once.Do(func() { close(a.shuttingDown) }) })
 	return a
 }
 
@@ -98,7 +113,11 @@ func (a *App) router(health *system.Service) http.Handler {
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
-		r.Route("/system", system.NewHandler(health, a.logger).Routes)
+		r.Route("/system", system.NewHandler(health, a.deps.Resources, a.deps.EngineInfo, a.logger).Routes)
+		if a.deps.Resources != nil {
+			r.Method(http.MethodGet, "/events",
+				system.NewStream(a.deps.Resources, a.deps.Events, a.logger, a.shuttingDown))
+		}
 	})
 	return r
 }

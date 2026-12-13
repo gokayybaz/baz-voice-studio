@@ -51,6 +51,71 @@ paths:
                 $ref: "#/components/schemas/HealthResponse"
         default:
           $ref: "#/components/responses/Error"
+  /system/resources:
+    get:
+      operationId: getSystemResources
+      tags: [system]
+      summary: Anlık kaynak kullanımı (CPU, bellek, disk, GPU)
+      description: |
+        API süreci kaynakları periyodik olarak örnekler ve son ölçümü döndürür.
+        Ölçülemeyen bir değer **asla tahmin edilmez**: alan `null` olur ve nedeni
+        `unavailable` listesinde yer alır (ör. Apple Silicon'da GPU kullanımı yönetici
+        yetkisi olmadan okunamaz).
+      responses:
+        "200":
+          description: Son ölçüm
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourcesResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /system/engine:
+    get:
+      operationId: getEngineStatus
+      tags: [system]
+      summary: AI engine durumu ve tespit ettiği cihazlar
+      description: |
+        Backend, AI engine'in sağlık ucunu çağırır ve sonucu özetler. Engine
+        erişilemiyorsa yanıt yine 200'dür; `status` nedeni belirtir ve cihaz bilgisi `null` olur.
+      responses:
+        "200":
+          description: Engine durumu
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngineStatusResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /events:
+    get:
+      operationId: streamEvents
+      tags: [system]
+      summary: Canlı olay akışı (Server-Sent Events)
+      description: |
+        `text/event-stream`. Her mesajın `event` alanı olay türü, `id` alanı olay kimliği,
+        `data` alanı bir `StreamEvent` (JSON) içerir.
+
+        - `system.resources`: yaklaşık 2 sn'de bir; `data` bir `Resources`.
+        - Olay veriyolundaki diğer olaylar (ör. `system.ping.completed`) olduğu gibi iletilir.
+          Redis erişilemezse bu olaylar gelmez, kaynak ölçümleri gelmeye devam eder.
+        - 15 sn'de bir `:` ile başlayan yorum satırı (bağlantıyı canlı tutar).
+      responses:
+        "200":
+          description: Olay akışı
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: SSE mesajları; her `data` satırı bir StreamEvent JSON'udur.
+        default:
+          $ref: "#/components/responses/Error"
 components:
   headers:
     RequestID:
@@ -167,3 +232,255 @@ components:
           $ref: "#/components/schemas/Health"
         meta:
           $ref: "#/components/schemas/Meta"
+    UnavailableMetric:
+      type: object
+      additionalProperties: false
+      required: [metric, reason]
+      properties:
+        metric:
+          type: string
+          description: Ölçülemeyen alanın yolu
+          examples: [gpu.usage_percent, memory.pressure]
+        reason:
+          type: string
+          description: Neden ölçülemediği (Türkçe)
+    LoadAverage:
+      type: object
+      additionalProperties: false
+      required: [one, five, fifteen]
+      properties:
+        one:
+          type: number
+          format: double
+          minimum: 0
+        five:
+          type: number
+          format: double
+          minimum: 0
+        fifteen:
+          type: number
+          format: double
+          minimum: 0
+    CpuStats:
+      type: object
+      additionalProperties: false
+      required: [usage_percent, logical_cores, physical_cores, model, load_average]
+      properties:
+        usage_percent:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Son örnekleme aralığındaki ortalama; ilk aralık dolana kadar `null`
+        logical_cores:
+          type: integer
+          minimum: 1
+        physical_cores:
+          type: [integer, "null"]
+          minimum: 1
+        model:
+          type: string
+        load_average:
+          oneOf:
+            - $ref: "#/components/schemas/LoadAverage"
+            - type: "null"
+    MemoryPressure:
+      type: string
+      enum: [normal, warning, critical]
+      x-enum-varnames: [MemoryPressureNormal, MemoryPressureWarning, MemoryPressureCritical]
+      description: İşletim sisteminin bildirdiği bellek baskısı (macOS `kern.memorystatus_vm_pressure_level`)
+    MemoryStats:
+      type: object
+      additionalProperties: false
+      required: [total_bytes, used_bytes, available_bytes, used_percent, swap_total_bytes, swap_used_bytes, pressure]
+      properties:
+        total_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        used_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "`total_bytes - available_bytes`"
+        available_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Uygulamalara takas yapılmadan verilebilecek bellek
+        used_percent:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        swap_total_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        swap_used_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        pressure:
+          oneOf:
+            - $ref: "#/components/schemas/MemoryPressure"
+            - type: "null"
+    DiskStats:
+      type: object
+      additionalProperties: false
+      required: [path, total_bytes, free_bytes, used_percent]
+      properties:
+        path:
+          type: string
+          description: Kullanımı raporlanan dosya sistemindeki dizin (API'nin çalışma dizini)
+        total_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        free_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        used_percent:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+    GpuStats:
+      type: object
+      additionalProperties: false
+      required: [usage_percent]
+      properties:
+        usage_percent:
+          type: [number, "null"]
+          format: double
+          minimum: 0
+          maximum: 100
+    Resources:
+      type: object
+      additionalProperties: false
+      required: [measured_at, sample_interval_ms, cpu, memory, disk, gpu, unavailable]
+      properties:
+        measured_at:
+          type: string
+          format: date-time
+        sample_interval_ms:
+          type: integer
+          minimum: 1
+        cpu:
+          $ref: "#/components/schemas/CpuStats"
+        memory:
+          $ref: "#/components/schemas/MemoryStats"
+        disk:
+          oneOf:
+            - $ref: "#/components/schemas/DiskStats"
+            - type: "null"
+        gpu:
+          $ref: "#/components/schemas/GpuStats"
+        unavailable:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnavailableMetric"
+    ResourcesResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/Resources"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    EngineReachability:
+      type: string
+      enum: [ok, unreachable, unauthorized, not_configured]
+      x-enum-varnames: [EngineOK, EngineUnreachable, EngineUnauthorized, EngineNotConfigured]
+      description: |
+        `not_configured`: `BAZ_ENGINE_TOKEN` tanımlı değil. `unauthorized`: token reddedildi.
+        `unreachable`: engine yanıt vermiyor.
+    DeviceBackend:
+      type: string
+      enum: [mps, mlx, cuda, cpu]
+      x-enum-varnames: [DeviceMPS, DeviceMLX, DeviceCUDA, DeviceCPU]
+    EngineBackend:
+      type: object
+      additionalProperties: false
+      required: [name, available, reason]
+      properties:
+        name:
+          $ref: "#/components/schemas/DeviceBackend"
+        available:
+          type: boolean
+        reason:
+          type: [string, "null"]
+    EngineHardware:
+      type: object
+      additionalProperties: false
+      required: [os, os_version, machine, cpu_model, total_memory_bytes, unified_memory, gpu_names]
+      properties:
+        os:
+          type: string
+        os_version:
+          type: string
+        machine:
+          type: string
+        cpu_model:
+          type: string
+        total_memory_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+        unified_memory:
+          type: boolean
+        gpu_names:
+          type: array
+          items:
+            type: string
+    EngineStatus:
+      type: object
+      additionalProperties: false
+      required: [status, version, preferred_device, backends, hardware]
+      properties:
+        status:
+          $ref: "#/components/schemas/EngineReachability"
+        version:
+          type: [string, "null"]
+        preferred_device:
+          oneOf:
+            - $ref: "#/components/schemas/DeviceBackend"
+            - type: "null"
+        backends:
+          type: array
+          items:
+            $ref: "#/components/schemas/EngineBackend"
+        hardware:
+          oneOf:
+            - $ref: "#/components/schemas/EngineHardware"
+            - type: "null"
+    EngineStatusResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/EngineStatus"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    StreamEvent:
+      type: object
+      additionalProperties: false
+      required: [id, type, source, time, data]
+      description: SSE `data` satırındaki zarf (olay veriyolu ile aynı biçim).
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          examples: [system.resources, system.ping.completed]
+        source:
+          type: string
+          examples: [api, worker]
+        time:
+          type: string
+          format: date-time
+        data:
+          description: Olaya özgü veri; `system.resources` için `Resources`.

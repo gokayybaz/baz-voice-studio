@@ -137,5 +137,90 @@
       "title": "Ayarlar",
       "description": "Dil, tema, depolama ve gizlilik ayarları."
     }
+  },
+  "system": {
+    "status": {
+      "ok": "Çalışıyor",
+      "degraded": "Kısıtlı",
+      "down": "Erişilemiyor",
+      "unknown": "Bilinmiyor",
+      "apiUnreachable": "API'ye ulaşılamıyor"
+    },
+    "live": {
+      "open": "Canlı",
+      "connecting": "Bağlanıyor…",
+      "reconnecting": "Bağlantı koptu, yeniden deneniyor"
+    },
+    "lastMeasured": "Son ölçüm: {time}",
+    "measuring": "İlk ölçüm alınıyor…",
+    "unmeasurable": "Ölçülemiyor",
+    "services": {
+      "title": "Servisler",
+      "description": "API'nin bağımlılık kontrolleri (10 sn'de bir).",
+      "critical": "kritik",
+      "latency": "{ms} ms",
+      "failed": "Kontrol başarısız",
+      "timeout": "Zaman aşımı",
+      "version": "API {version}",
+      "uptime": "Çalışma süresi: {duration}",
+      "names": {
+        "postgres": "PostgreSQL",
+        "redis": "Redis",
+        "worker": "İş kuyruğu (worker)",
+        "engine": "AI engine"
+      }
+    },
+    "engine": {
+      "title": "AI Engine",
+      "description": "Engine'in bu makinede tespit ettiği hızlandırıcılar.",
+      "preferred": "Tercih edilen cihaz",
+      "available": "Kullanılabilir",
+      "unavailable": "Kullanılamıyor",
+      "version": "Sürüm {version}",
+      "unifiedMemory": "Birleşik bellek",
+      "states": {
+        "ok": "Çalışıyor",
+        "unreachable": "Engine'e ulaşılamıyor. 'make engine-dev' ile başlatın.",
+        "unauthorized": "Engine token'ı reddetti. Backend ve engine aynı BAZ_ENGINE_TOKEN değerini kullanmalı.",
+        "not_configured": "BAZ_ENGINE_TOKEN tanımlı değil. Repo kökünde 'make setup' çalıştırın."
+      }
+    },
+    "cpu": {
+      "title": "İşlemci",
+      "usage": "Kullanım",
+      "cores": "{logical} mantıksal · {physical} fiziksel çekirdek",
+      "coresLogical": "{logical} mantıksal çekirdek",
+      "load": "Yük ortalaması (1 · 5 · 15 dk)"
+    },
+    "memory": {
+      "title": "Bellek",
+      "used": "Kullanılan",
+      "usedOf": "{used} / {total}",
+      "available": "Kullanılabilir: {available}",
+      "swap": "Takas: {used} / {total}",
+      "pressure": "Bellek baskısı",
+      "pressureLevels": {
+        "normal": "Normal",
+        "warning": "Uyarı",
+        "critical": "Kritik"
+      }
+    },
+    "disk": {
+      "title": "Disk",
+      "used": "Dolu",
+      "free": "Boş: {free} / {total}"
+    },
+    "gpu": {
+      "title": "GPU",
+      "usage": "Kullanım"
+    },
+    "error": {
+      "title": "Sistem bilgisi alınamadı"
+    },
+    "sidebar": {
+      "label": "Sistem durumu",
+      "system": "Sistem",
+      "memory": "RAM {percent}%"
+    }
   }
 }

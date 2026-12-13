@@ -38,6 +38,13 @@ Geliştirmede `api` modu worker'ı aynı süreçte de başlatır (`BAZ_EMBEDDED_
 - Görev tipleri `modül:eylem` (`system:ping`), olay tipleri `modül.nesne.durum` (`system.ping.completed`) biçimindedir.
 - Bozuk görev verisi `asynq.SkipRetry` ile yeniden denenmeden düşürülür.
 
+### Kaynak ölçümü ve SSE (01.10'da uygulandı, ADR-022)
+
+- `internal/sysmon`: gopsutil v4 ile CPU, bellek, takas, disk; macOS'ta `kern.memorystatus_vm_pressure_level` ile bellek baskısı. 2 sn aralıkla tek örnekleyici; aboneler tamponlu kanal (1) alır, yavaş abone ölçüm kaçırır, örnekleyiciyi bekletmez.
+- Disk, API'nin çalışma dizininin bulunduğu dosya sisteminden ölçülür.
+- `internal/modules/system`: `/system/resources`, `/system/engine` (3 sn zaman aşımı) ve `/events` akışı.
+- SSE biçimi: `retry: 3000`, ardından `id` / `event` / `data` (olay zarfı). 15 sn'de bir `: canlı` yorumu. Akış, istemci ayrılınca ya da sunucu kapanırken biter.
+
 ### HTTP katmanı (01.03'te uygulandı)
 
 - Middleware sırası: `RequestID → AccessLog → Recoverer → SecurityHeaders → CORS`. Recoverer AccessLog'un içinde olduğu için panic'ler de 500 olarak loglanır.

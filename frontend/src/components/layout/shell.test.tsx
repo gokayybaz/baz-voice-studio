@@ -92,8 +92,8 @@ describe("PagePlaceholder", () => {
   });
 
   it("spike'a bağlı sayfada spike numarasını gösterir", () => {
-    renderWithIntl(<PagePlaceholder page="hardware" />);
-    expect(screen.getByText("Bu sayfa Spike 01.10 kapsamında geliştirilecek")).toBeInTheDocument();
+    renderWithIntl(<PagePlaceholder page="overview" />);
+    expect(screen.getByText("Bu sayfa Spike 01.11 kapsamında geliştirilecek")).toBeInTheDocument();
   });
 });
 

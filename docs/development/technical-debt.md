@@ -7,3 +7,4 @@
 | TD-003 | Yazı tipleri `next/font/google` ile build sırasında indiriliyor; çevrimdışı build başarısız olur. Yerel font dosyalarına geçilecek | Spike 01.02 | 01 (01.08) | Kapandı (01.08: `geist` + `@fontsource-variable/jetbrains-mono`; ağsız build doğrulandı) |
 | TD-004 | `eslint-config-next` içindeki react/import/jsx-a11y eklentileri ESLint 10'u resmi olarak desteklemiyor (peer uyarısı); kurallar çalışıyor | Spike 01.02 | Eklenti güncellemesi | İzleniyor |
 | TD-005 | Dil tercihi kalıcı değil; `/` her zaman Türkçe açılır. Ayarlar sayfasıyla (backend `settings`) kullanıcı tercihi olarak saklanacak | Spike 01.09 (ADR-021) | 02 | Açık |
+| TD-006 | Ölçülemezlik ve backend kullanılabilirlik nedenleri (`unavailable[].reason`, engine `backends[].reason`) backend'de Türkçe metin olarak üretiliyor; İngilizce arayüzde de Türkçe görünüyor. Neden kodu + istemci çevirisi gerekiyor | Spike 01.10 (ADR-022) | 02 | Açık |

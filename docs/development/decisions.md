@@ -159,3 +159,20 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - Adresi okuyan kabuk parçaları (etkin menü öğesi, konum, dil seçici) `<Suspense>` içindedir; adresi build sırasında bilinmeyen sayfalarda önce işaretsiz çizilir.
   - İstemci arayüz durumu Zustand'da; yalnızca kenar çubuğu daraltma tercihi kalıcıdır.
 - **Sonuç:** Build ağ ve istek verisi olmadan tüm sayfaları üretiyor. Dil tercihi şimdilik kalıcı değil: yeni bir sekmede `/` her zaman Türkçe açılır (TD-005).
+
+## ADR-022 — Kaynak ölçümü, SSE akışı ve "ölçülemiyor" politikası
+
+- **Durum:** Kabul edildi (Spike 01.10)
+- **Bağlam:**
+  - Donanım İzleme sayfası ve kenar çubuğu canlı CPU, bellek, disk ve GPU değerleri gösterecek. Kural: ölçülmemiş ya da sahte değer gösterilmez.
+  - macOS'ta GPU kullanımı yalnızca `powermetrics` ile (root yetkisi) okunabiliyor. Bellek baskısı ise yetkisiz okunabiliyor (`sysctl kern.memorystatus_vm_pressure_level`).
+  - CPU kullanımı iki ölçüm arasındaki farktır; ilk ölçümde anlamlı değer yoktur.
+- **Karar:**
+  - **Tek örnekleyici:** API, kaynakları 2 sn aralıkla bir kez ölçer (`internal/sysmon`, gopsutil v4). HTTP ve SSE aynı son ölçümü paylaşır; istemci sayısı ölçüm maliyetini artırmaz.
+  - **Ölçülemeyen alan `null` + neden:** Değer yoksa alan `null` olur ve `unavailable` listesine `{metric, reason}` eklenir. Arayüz "Ölçülemiyor" yazar ve nedeni gösterir; çubuk ya da sayı çizmez.
+    - İlk ölçümden önce `/system/resources` 503 `SERVICE_UNAVAILABLE` döner.
+    - macOS'ta GPU kullanımı ölçülmez. BAZ yönetici yetkisi istemez.
+  - **`/events` SSE:** Bağlanınca son ölçüm hemen gönderilir, sonra her yeni ölçüm. Redis olay veriyolundaki olaylar (`system.ping.completed` vb.) aynı akışa aktarılır. Redis yoksa akış yalnızca ölçümlerle devam eder. 15 sn'de bir yorum satırı ile bağlantı canlı tutulur. Sunucu kapanırken açık akışlar kapatılır; graceful shutdown beklemez.
+  - **Engine durumu `/system/engine`:** Engine kapalı ya da yapılandırılmamışken de 200 döner; `status` (`ok`, `unreachable`, `unauthorized`, `not_configured`) nedeni söyler. Ham hata metni yanıta konmaz.
+  - **Frontend:** Sunucu durumu TanStack Query'de. Uygulama başına tek `EventSource`; `system.resources` olayları sorgu önbelleğine yazılır. Akış koparsa 10 sn'lik yoklama devreye girer. API'ye ulaşılamıyorsa önbellekteki eski değerler gösterilmez.
+- **Sonuç:** Gösterilen her sayı bu makinede ölçülmüş bir değer. Ölçüm nedenleri backend'de Türkçe üretiliyor; İngilizce arayüzde de Türkçe görünüyor (TD-006).

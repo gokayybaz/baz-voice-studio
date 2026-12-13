@@ -137,5 +137,90 @@
       "title": "Settings",
       "description": "Language, theme, storage and privacy settings."
     }
+  },
+  "system": {
+    "status": {
+      "ok": "Running",
+      "degraded": "Degraded",
+      "down": "Unavailable",
+      "unknown": "Unknown",
+      "apiUnreachable": "API unreachable"
+    },
+    "live": {
+      "open": "Live",
+      "connecting": "Connecting…",
+      "reconnecting": "Connection lost, retrying"
+    },
+    "lastMeasured": "Last measured: {time}",
+    "measuring": "Taking the first measurement…",
+    "unmeasurable": "Not measurable",
+    "services": {
+      "title": "Services",
+      "description": "The API's dependency checks (every 10 s).",
+      "critical": "critical",
+      "latency": "{ms} ms",
+      "failed": "Check failed",
+      "timeout": "Timed out",
+      "version": "API {version}",
+      "uptime": "Uptime: {duration}",
+      "names": {
+        "postgres": "PostgreSQL",
+        "redis": "Redis",
+        "worker": "Job queue (worker)",
+        "engine": "AI engine"
+      }
+    },
+    "engine": {
+      "title": "AI Engine",
+      "description": "Accelerators the engine detected on this machine.",
+      "preferred": "Preferred device",
+      "available": "Available",
+      "unavailable": "Unavailable",
+      "version": "Version {version}",
+      "unifiedMemory": "Unified memory",
+      "states": {
+        "ok": "Running",
+        "unreachable": "The engine is not reachable. Start it with 'make engine-dev'.",
+        "unauthorized": "The engine rejected the token. Backend and engine must share the same BAZ_ENGINE_TOKEN.",
+        "not_configured": "BAZ_ENGINE_TOKEN is not set. Run 'make setup' in the repository root."
+      }
+    },
+    "cpu": {
+      "title": "CPU",
+      "usage": "Usage",
+      "cores": "{logical} logical · {physical} physical cores",
+      "coresLogical": "{logical} logical cores",
+      "load": "Load average (1 · 5 · 15 min)"
+    },
+    "memory": {
+      "title": "Memory",
+      "used": "Used",
+      "usedOf": "{used} / {total}",
+      "available": "Available: {available}",
+      "swap": "Swap: {used} / {total}",
+      "pressure": "Memory pressure",
+      "pressureLevels": {
+        "normal": "Normal",
+        "warning": "Warning",
+        "critical": "Critical"
+      }
+    },
+    "disk": {
+      "title": "Disk",
+      "used": "Used",
+      "free": "Free: {free} / {total}"
+    },
+    "gpu": {
+      "title": "GPU",
+      "usage": "Usage"
+    },
+    "error": {
+      "title": "Could not load system information"
+    },
+    "sidebar": {
+      "label": "System status",
+      "system": "System",
+      "memory": "RAM {percent}%"
+    }
   }
 }

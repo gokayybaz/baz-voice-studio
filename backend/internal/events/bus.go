@@ -75,7 +75,12 @@ type Subscription struct {
 }
 
 // Close stops the subscription.
-func (s *Subscription) Close() error { return s.pubsub.Close() }
+func (s *Subscription) Close() error {
+	if s.pubsub == nil { // test subscriptions built from a plain channel
+		return nil
+	}
+	return s.pubsub.Close()
+}
 
 // Subscribe returns once Redis has confirmed the subscription, so no event
 // published after Subscribe returns is missed.

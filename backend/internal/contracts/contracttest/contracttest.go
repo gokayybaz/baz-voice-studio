@@ -4,6 +4,8 @@ package contracttest
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -15,6 +17,7 @@ import (
 
 // Validator checks responses against one OpenAPI document.
 type Validator struct {
+	doc    *openapi3.T
 	router routers.Router
 }
 
@@ -32,7 +35,7 @@ func Load(t *testing.T, path string) *Validator {
 	if err != nil {
 		t.Fatalf("sözleşme yönlendiricisi oluşturulamadı: %v", err)
 	}
-	return &Validator{router: router}
+	return &Validator{doc: doc, router: router}
 }
 
 // Validate returns an error if the response does not match the contract for req.
@@ -57,4 +60,18 @@ func (v *Validator) Validate(req *http.Request, status int, header http.Header, 
 	}
 	input.SetBodyBytes(body)
 	return openapi3filter.ValidateResponse(req.Context(), input)
+}
+
+// ValidateSchema checks a JSON document against a named component schema
+// (e.g. an SSE payload, which openapi3filter cannot validate).
+func (v *Validator) ValidateSchema(name string, body []byte) error {
+	ref, ok := v.doc.Components.Schemas[name]
+	if !ok || ref.Value == nil {
+		return fmt.Errorf("sözleşmede %q şeması yok", name)
+	}
+	var value any
+	if err := json.Unmarshal(body, &value); err != nil {
+		return fmt.Errorf("geçersiz JSON: %w", err)
+	}
+	return ref.Value.VisitJSON(value, openapi3.MultiErrors())
 }

@@ -12,6 +12,10 @@ export type Health = components["schemas"]["Health"];
 export type CheckResult = components["schemas"]["CheckResult"];
 export type HealthStatus = components["schemas"]["HealthStatus"];
 export type ErrorBody = components["schemas"]["ErrorBody"];
+export type Resources = components["schemas"]["Resources"];
+export type MemoryPressure = components["schemas"]["MemoryPressure"];
+export type EngineStatus = components["schemas"]["EngineStatus"];
+export type StreamEvent = components["schemas"]["StreamEvent"];
 
 /** Varsayılan API adresi; `NEXT_PUBLIC_BAZ_API_URL` ile değiştirilir (frontend/.env.local). */
 export const DEFAULT_API_URL = "http://127.0.0.1:8410/api/v1";
@@ -75,4 +79,48 @@ export async function fetchSystemHealth(client: ApiClient = createApiClient()): 
     response.status,
     "UNEXPECTED_RESPONSE",
   );
+}
+
+const NETWORK_ERROR_MESSAGE = "API'ye ulaşılamadı. Backend çalışıyor mu?";
+
+/** Başarılı yanıtın `data` alanını döndürür; hata zarfını ApiError'a çevirir. */
+async function unwrap<T>(
+  request: () => Promise<{ data?: { data: T }; error?: unknown; response: Response }>,
+): Promise<T> {
+  let result;
+  try {
+    result = await request();
+  } catch {
+    throw new ApiError(NETWORK_ERROR_MESSAGE, 0, "NETWORK_ERROR");
+  }
+  const { data, error, response } = result;
+  if (data) return data.data;
+  if (isErrorResponse(error)) {
+    throw new ApiError(
+      error.error.message,
+      response.status,
+      error.error.code,
+      error.error.request_id,
+    );
+  }
+  throw new ApiError(
+    `Beklenmeyen API yanıtı (HTTP ${response.status})`,
+    response.status,
+    "UNEXPECTED_RESPONSE",
+  );
+}
+
+/** Son kaynak ölçümü. İlk ölçümden önce API 503 SERVICE_UNAVAILABLE döner. */
+export function fetchSystemResources(client: ApiClient = createApiClient()): Promise<Resources> {
+  return unwrap(() => client.GET("/system/resources"));
+}
+
+/** AI engine durumu; engine kapalıyken de başarılı yanıt döner (`status` nedeni söyler). */
+export function fetchEngineStatus(client: ApiClient = createApiClient()): Promise<EngineStatus> {
+  return unwrap(() => client.GET("/system/engine"));
+}
+
+/** Canlı olay akışının adresi (Server-Sent Events). */
+export function eventsUrl(): string {
+  return `${apiBaseUrl()}/events`;
 }

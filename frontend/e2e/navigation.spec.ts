@@ -1,37 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test as base } from "@playwright/test";
-
+import { navItems } from "../src/components/layout/nav";
 import en from "../src/i18n/messages/en.json" with { type: "json" };
 import tr from "../src/i18n/messages/tr.json" with { type: "json" };
-import { navItems } from "../src/components/layout/nav";
-
-/**
- * Her testte konsol hataları toplanır ve test sonunda boş olmaları beklenir
- * (ör. hidrasyon uyuşmazlığı). 404 testi beklenen ağ hatasını kendisi süzer.
- */
-const test = base.extend<{ consoleErrors: string[] }>({
-  consoleErrors: [
-    async ({ page }, use) => {
-      const errors: string[] = [];
-      page.on("console", (msg) => {
-        if (msg.type() === "error") errors.push(msg.text());
-      });
-      page.on("pageerror", (err) => errors.push(err.message));
-      await use(errors);
-      const unexpected = errors.filter((e) => !e.includes("404 (Not Found)"));
-      expect(unexpected, unexpected.join("\n")).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
-
-async function expectNoA11yViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-    .analyze();
-  const summary = results.violations.map((v) => `${v.id}: ${v.nodes.length} öğe — ${v.help}`);
-  expect(summary, summary.join("\n")).toEqual([]);
-}
+import { expect, expectNoA11yViolations, test } from "./fixtures";
 
 test.describe("gezinme (masaüstü)", () => {
   test("kenar çubuğundaki her sayfa açılır, doğru başlığı ve aktif öğeyi gösterir", async ({
@@ -149,7 +119,13 @@ test.describe("gezinme (masaüstü)", () => {
   for (const theme of ["dark", "light"] as const) {
     test(`erişilebilirlik (axe, WCAG 2.2 AA) — ${theme} tema`, async ({ page }) => {
       await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
-      for (const path of ["/", "/models/explore", "/voices/ornek-id", "/en/settings"]) {
+      for (const path of [
+        "/",
+        "/models/explore",
+        "/voices/ornek-id",
+        "/en/settings",
+        "/system/hardware",
+      ]) {
         await page.goto(path);
         await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${theme}\\b`));
         await expectNoA11yViolations(page);

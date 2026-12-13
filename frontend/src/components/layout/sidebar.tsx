@@ -12,6 +12,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { SidebarStatus } from "@/features/system/sidebar-status";
 import { useUiStore } from "@/stores/ui";
 
 import { Brand } from "./brand";
@@ -39,9 +40,12 @@ export function DesktopSidebar() {
       <div className={cn("flex-1 overflow-y-auto py-2", collapsed ? "px-2" : "px-3")}>
         <SidebarNav collapsed={collapsed} />
       </div>
+      <div className={cn("border-t border-sidebar-border pt-2", collapsed ? "px-2" : "px-3")}>
+        <SidebarStatus collapsed={collapsed} />
+      </div>
       <div
         className={cn(
-          "flex items-center gap-2 border-t border-sidebar-border p-3",
+          "flex items-center gap-2 p-3 pt-1",
           collapsed ? "flex-col" : "justify-between",
         )}
       >
@@ -87,7 +91,10 @@ export function MobileSidebar() {
         <div className="flex-1 overflow-y-auto px-3 py-2">
           <SidebarNav onNavigate={() => setOpen(false)} />
         </div>
-        <p className="border-t border-sidebar-border p-3 font-mono text-xs text-muted-foreground">
+        <div className="border-t border-sidebar-border px-3 pt-2">
+          <SidebarStatus />
+        </div>
+        <p className="p-3 pt-1 font-mono text-xs text-muted-foreground">
           {t("shell.version", { version })}
         </p>
       </SheetContent>

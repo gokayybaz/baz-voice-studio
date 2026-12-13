@@ -8,11 +8,12 @@ Uzun işlemler `202 Accepted` + `{ "data": { "job_id": "..." } }` döner; ilerle
 
 | Metot | Yol | Açıklama | Faz |
 |-------|-----|----------|-----|
-| GET | `/system/health` | Backend, DB, Redis, AI engine durumu | 01 |
-| GET | `/system/resources` | CPU, RAM, memory pressure, disk, GPU/MPS (ölçülebilenler) | 01 |
+| GET | `/system/health` | Backend, DB, Redis, AI engine durumu | 01 ✅ |
+| GET | `/system/resources` | CPU, RAM, bellek baskısı, disk, GPU. Ölçülemeyen alan `null` + `unavailable[].reason`; ilk ölçümden önce 503 (ADR-022) | 01 ✅ |
+| GET | `/system/engine` | AI engine durumu, tercih edilen cihaz, backend'ler, donanım. Engine kapalıyken de 200 (`status` nedeni söyler) | 01 ✅ |
 | GET | `/system/workers` | Worker ve engine runtime süreçleri | 02 |
 | GET | `/system/jobs` | Birleşik job listesi (filtrelenebilir) | 02 |
-| GET | `/events` | SSE akışı: `system.resources`, `job.*`, `model.*`, `download.*` | 01 |
+| GET | `/events` | SSE akışı. Uygulanan: `system.resources` (2 sn), olay veriyolundaki olaylar (`system.ping.completed`). Planlanan: `job.*`, `model.*`, `download.*` | 01 ✅ |
 
 ## Auth & Settings
 

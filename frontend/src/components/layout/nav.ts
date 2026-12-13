@@ -73,7 +73,7 @@ export const pages: Record<PageKey, PageInfo> = {
   modelsInstalled: { phase: 2 },
   modelsManager: { phase: 2 },
   benchmarks: { phase: 6 },
-  hardware: { phase: 1, spike: "01.10" },
+  hardware: { phase: 1 },
   jobs: { phase: 2 },
   api: { phase: 7 },
   settings: { phase: 2 },
