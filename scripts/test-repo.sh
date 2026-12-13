@@ -59,7 +59,7 @@ for f in .env.example ai-engine/tests/fixtures/synthetic/sine_440hz.wav \
          backend/go.mod backend/go.sum backend/.golangci.yml \
          ai-engine/pyproject.toml ai-engine/uv.lock ai-engine/.python-version \
          docker-compose.yml backend/sqlc.yaml backend/migrations/00001_foundation.sql \
-         backend/internal/database/dbgen/models.go; do
+         backend/internal/database/dbgen/models.go backend/internal/queue/queue.go backend/internal/events/bus.go; do
   check must_track "$f"
 done
 

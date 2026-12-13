@@ -28,8 +28,16 @@ type Pinger interface {
 // Deps are the external dependencies of the API. A nil field disables the
 // related health check (used by unit tests).
 type Deps struct {
-	DB Pinger
+	DB     Pinger // critical: without PostgreSQL the API cannot serve data
+	Redis  Pinger // non-critical: queue/events unavailable → degraded
+	Worker Pinger // non-critical, only when the worker runs in this process
 }
+
+// PingFunc adapts a function to Pinger.
+type PingFunc func(ctx context.Context) error
+
+// Ping implements Pinger.
+func (f PingFunc) Ping(ctx context.Context) error { return f(ctx) }
 
 // App is the API application.
 type App struct {
@@ -43,6 +51,12 @@ func New(cfg config.Config, logger *slog.Logger, deps Deps) *App {
 	var checks []system.Check
 	if deps.DB != nil {
 		checks = append(checks, system.Check{Name: "postgres", Critical: true, Run: deps.DB.Ping})
+	}
+	if deps.Redis != nil {
+		checks = append(checks, system.Check{Name: "redis", Critical: false, Run: deps.Redis.Ping})
+	}
+	if deps.Worker != nil {
+		checks = append(checks, system.Check{Name: "worker", Critical: false, Run: deps.Worker.Ping})
 	}
 	health := system.NewService(version.Version, version.Commit, time.Now(), checks...).WithLogger(logger)
 

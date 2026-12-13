@@ -127,9 +127,7 @@ func TestRunServesAndShutsDownGracefully(t *testing.T) {
 	}
 }
 
-type pingerFunc func(context.Context) error
-
-func (f pingerFunc) Ping(ctx context.Context) error { return f(ctx) }
+type pingerFunc = PingFunc
 
 func TestHealthReportsDatabaseDownWithoutLeakingDetails(t *testing.T) {
 	cfg, err := config.Load(map[string]string{"BAZ_ENV": "test"})
@@ -160,5 +158,31 @@ func TestHealthReportsDatabaseDownWithoutLeakingDetails(t *testing.T) {
 	ok.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/system/health", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"postgres"`) {
 		t.Errorf("sağlıklı veritabanıyla 200 bekleniyordu: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHealthDegradesWhenRedisIsDown(t *testing.T) {
+	cfg, err := config.Load(map[string]string{"BAZ_ENV": "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok := PingFunc(func(context.Context) error { return nil })
+	down := PingFunc(func(context.Context) error { return errors.New("dial tcp 127.0.0.1:6389: refused") })
+	a := New(cfg, slog.New(slog.DiscardHandler), Deps{DB: ok, Redis: down, Worker: down})
+
+	rec := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/system/health", nil))
+
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, `"status":"degraded"`) {
+		t.Fatalf("redis düşünce 200 degraded bekleniyordu: %d %s", rec.Code, body)
+	}
+	for _, name := range []string{`"name":"postgres"`, `"name":"redis"`, `"name":"worker"`} {
+		if !strings.Contains(body, name) {
+			t.Errorf("%s kontrolü raporlanmalı: %s", name, body)
+		}
+	}
+	if strings.Contains(body, "6389") {
+		t.Errorf("hata ayrıntısı sızmamalı: %s", body)
 	}
 }

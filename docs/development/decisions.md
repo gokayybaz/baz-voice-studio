@@ -93,3 +93,14 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - API açılışında bekleyen migration'lar uygulanır; bu davranış `BAZ_DATABASE_AUTO_MIGRATE=false` ile kapatılabilir.
   - sqlc, ek kurulum gerektirmemesi için sabitlenmiş Docker imajıyla (`sqlc/sqlc:1.31.1`) çalıştırılır. Üretilen kod repoya eklenir; `make db-check`, kodun SQL ile uyumlu olduğunu doğrular.
 - **Sonuç:** Veritabanı tarafı tek bir binary ve Docker ile çalışır. PostgreSQL 17 ve öncesine geri dönmek için `uuidv7()` yerine uygulama tarafında ID üretmek gerekir.
+
+## ADR-017 — Redis 8: kuyruk güvenliği, parola ve kritik olmayan sağlık durumu
+
+- **Bağlam:** Asynq görevleri Redis'te tutar. Redis bellek dolunca anahtar silerse kuyruktaki işler sessizce kaybolur.
+- **Karar:**
+  - İmaj `redis:8.4.10-alpine`. Redis 8 ve sonrası RSALv2, SSPLv1 veya AGPLv3 seçeneklerinden biriyle kullanılabilir (redis.io/legal/licenses). Değiştirmeden ve yerel olarak kullandığımız için AGPLv3 (OSI onaylı) seçeneği yeterlidir.
+  - `maxmemory-policy noeviction` ve AOF (`appendfsync everysec`): kuyruktaki işler silinmez ve yeniden başlatmada korunur.
+  - Port yalnızca loopback'e açık olsa da parola zorunludur. Kuyruğa yazabilen herhangi bir yerel süreç, ileride model çalıştıran görevler ekleyebilirdi.
+  - Sağlık kontrolünde `redis` ve `worker` **kritik değildir**: Redis düşerse API `degraded` (200) döner ve UI/veritabanı okumalarına hizmet etmeyi sürdürür. Açılışta ise Redis zorunludur; erişilemezse API anlaşılır bir hatayla başlamaz.
+  - Asynq boş kuyruk kontrol aralığı 1 sn yerine 200 ms; ölçülen gecikme 92–1484 ms'den 90–275 ms'ye indi.
+- **Sonuç:** Lisans tercihi yeniden değerlendirilirse BSD lisanslı Valkey, Asynq ile protokol uyumlu bir alternatiftir.

@@ -23,11 +23,20 @@ Tek binary, birden fazla mod:
 ```
 baz-server api      # HTTP API + SSE (01.03'te uygulandı)
 baz-server version  # Sürüm bilgisi (01.03'te uygulandı)
-baz-server worker   # Asynq worker — 01.06
-baz-server migrate  # Migration çalıştırma — 01.05
+baz-server migrate up|down|status  # Migration'lar (01.05'te uygulandı)
+baz-server worker                  # Asynq worker, ayrı süreç (01.06'da uygulandı)
+baz-server queue ping              # Kuyruk + worker + olay veriyolu tanı komutu (01.06)
 ```
 
-Geliştirmede `api` modu worker'ı aynı süreçte de başlatabilir (`BAZ_EMBEDDED_WORKER=true`).
+Geliştirmede `api` modu worker'ı aynı süreçte de başlatır (`BAZ_EMBEDDED_WORKER=true`, varsayılan). `false` ise worker `baz-server worker` ile ayrı çalıştırılır; ikisi de aynı Redis kuyruğunu kullanır.
+
+### Kuyruk ve olaylar (01.06'da uygulandı)
+
+- `internal/redisx`: API, worker ve olay veriyolu tek bir go-redis istemcisini paylaşır.
+- `internal/queue`: Asynq istemcisi ve worker. Kuyruklar ağırlıklıdır: `critical` 6, `default` 3, `low` 1. Boş kuyruk kontrol aralığı 200 ms'dir (Asynq varsayılanı 1 sn). Ölçülen kuyruk gecikmesi 90–275 ms, medyan 192 ms (10 ölçüm, M4 Pro).
+- `internal/events`: Redis Pub/Sub kanalı `baz:events`. Zarf: `{id (UUIDv7), type, source, time, data}`. Pub/Sub ateşle-unut çalışır: abone yokken yayımlanan olaylar kaybolur. Kalıcı durum PostgreSQL'dedir; olaylar yalnızca değişikliği bildirir.
+- Görev tipleri `modül:eylem` (`system:ping`), olay tipleri `modül.nesne.durum` (`system.ping.completed`) biçimindedir.
+- Bozuk görev verisi `asynq.SkipRetry` ile yeniden denenmeden düşürülür.
 
 ### HTTP katmanı (01.03'te uygulandı)
 

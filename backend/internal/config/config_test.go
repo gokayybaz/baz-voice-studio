@@ -158,6 +158,9 @@ func TestDatabaseConfigValidation(t *testing.T) {
 		"bozuk url":       {"BAZ_DATABASE_URL": "postgres://u:" + secret + "@%zz/db"},
 		"bağlantı sınırı": {"BAZ_DATABASE_MAX_CONNS": "0"},
 		"zaman aşımı":     {"BAZ_DATABASE_CONNECT_TIMEOUT": "0s"},
+		"redis şeması":    {"BAZ_REDIS_URL": "http://:" + secret + "@127.0.0.1:6389/0"},
+		"redis host yok":  {"BAZ_REDIS_URL": "redis://:" + secret + "@"},
+		"worker sayısı":   {"BAZ_WORKER_CONCURRENCY": "0"},
 	}
 	for name, env := range cases {
 		t.Run(name, func(t *testing.T) {

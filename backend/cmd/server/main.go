@@ -6,6 +6,8 @@
 //	baz-server migrate up          Apply all pending migrations
 //	baz-server migrate down        Roll back the most recent migration
 //	baz-server migrate status      List migrations and their state
+//	baz-server worker              Run the task worker on its own
+//	baz-server queue ping          Send a diagnostic task and wait for its event
 //	baz-server version             Print build information
 package main
 
@@ -21,14 +23,20 @@ import (
 	"os/signal"
 	"syscall"
 	"text/tabwriter"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/app"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/config"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database/dbgen"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/events"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/logging"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/queue"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/redisx"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/version"
 )
 
@@ -53,11 +61,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return runAPI(ctx, stderr)
 	case "migrate":
 		return runMigrate(ctx, args[1:], stdout, stderr)
+	case "worker":
+		return runWorker(ctx, stderr)
+	case "queue":
+		return runQueue(ctx, args[1:], stdout, stderr)
 	case "version":
 		_, err := fmt.Fprintf(stdout, "baz-server %s (%s)\n", version.Version, version.Commit)
 		return err
 	default:
-		return fmt.Errorf("bilinmeyen komut %q (kullanılabilir: api, migrate, version)", cmd)
+		return fmt.Errorf("bilinmeyen komut %q (kullanılabilir: api, migrate, worker, queue, version)", cmd)
 	}
 }
 
@@ -93,6 +105,24 @@ func connectDB(ctx context.Context, cfg config.Config, logger *slog.Logger) (*pg
 	}, logger)
 }
 
+func connectRedis(ctx context.Context, cfg config.Config, logger *slog.Logger) (*redis.Client, error) {
+	return redisx.Connect(ctx, redisx.Options{URL: cfg.Redis.URL, ConnectTimeout: cfg.Redis.ConnectTimeout}, logger)
+}
+
+// startWorker creates a worker with every module's task handlers and starts it.
+func startWorker(cfg config.Config, rdb *redis.Client, logger *slog.Logger) (*queue.Worker, error) {
+	w := queue.NewWorker(rdb, queue.WorkerOptions{
+		Concurrency:     cfg.Worker.Concurrency,
+		ShutdownTimeout: cfg.API.ShutdownTimeout,
+		Logger:          logger,
+	})
+	system.NewTaskHandlers(events.NewBus(rdb, "worker", logger)).Register(w.Mux())
+	if err := w.Start(); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
 func runAPI(ctx context.Context, logOut io.Writer) error {
 	cfg, logger, err := bootstrap(ctx, logOut)
 	if err != nil {
@@ -111,6 +141,26 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 		}
 	}
 
+	rdb, err := connectRedis(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rdb.Close() }()
+
+	deps := app.Deps{
+		DB:    pool,
+		Redis: app.PingFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
+	}
+	if cfg.Worker.Embedded {
+		worker, err := startWorker(cfg, rdb, logger)
+		if err != nil {
+			return err
+		}
+		// Runs after the HTTP server has stopped (defers are LIFO).
+		defer worker.Shutdown()
+		deps.Worker = worker
+	}
+
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.API.Addr())
 	if err != nil {
@@ -121,10 +171,11 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 		slog.String("addr", "http://"+ln.Addr().String()),
 		slog.String("env", cfg.Env),
 		slog.String("version", version.Version),
+		slog.Bool("embedded_worker", cfg.Worker.Embedded),
 	)
 	recordEvent(ctx, pool, logger, "api.started", "API başlatıldı.")
 
-	runErr := app.New(cfg, logger, app.Deps{DB: pool}).Run(ctx, ln)
+	runErr := app.New(cfg, logger, deps).Run(ctx, ln)
 
 	recordEvent(context.WithoutCancel(ctx), pool, logger, "api.stopped", "API kapatıldı.")
 	return runErr
@@ -196,5 +247,88 @@ func recordEvent(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger, c
 	})
 	if err != nil {
 		logger.WarnContext(ctx, "sistem olayı kaydedilemedi", slog.String("code", code), slog.Any("error", err))
+	}
+}
+
+func runWorker(ctx context.Context, logOut io.Writer) error {
+	cfg, logger, err := bootstrap(ctx, logOut)
+	if err != nil {
+		return err
+	}
+	rdb, err := connectRedis(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rdb.Close() }()
+
+	worker, err := startWorker(cfg, rdb, logger)
+	if err != nil {
+		return err
+	}
+	<-ctx.Done()
+	worker.Shutdown()
+	return nil
+}
+
+// runQueue implements "queue ping": enqueue a system:ping task and wait for
+// the worker's system.ping.completed event. Proves the full path end to end.
+func runQueue(ctx context.Context, args []string, stdout, logOut io.Writer) error {
+	if len(args) != 1 || args[0] != "ping" {
+		return errors.New("kullanım: baz-server queue ping")
+	}
+	cfg, logger, err := bootstrap(ctx, logOut)
+	if err != nil {
+		return err
+	}
+	rdb, err := connectRedis(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rdb.Close() }()
+
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	// Subscribe first so the completion event cannot be missed.
+	sub, err := events.NewBus(rdb, "cli", logger).Subscribe(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = sub.Close() }()
+
+	client := queue.NewClient(rdb)
+	defer func() { _ = client.Close() }()
+
+	start := time.Now()
+	task, err := system.NewPingTask("baz-server queue ping", start)
+	if err != nil {
+		return err
+	}
+	info, err := client.Enqueue(ctx, task)
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(stdout, "görev kuyruğa eklendi: %s (kuyruk: %s)\n", info.ID, info.Queue)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("görev %s 15 sn içinde işlenmedi; worker çalışıyor mu? (make api-dev veya baz-server worker)", info.ID)
+		case ev, ok := <-sub.C:
+			if !ok {
+				return errors.New("olay aboneliği beklenmedik şekilde kapandı")
+			}
+			if ev.Type != system.EventPingCompleted {
+				continue
+			}
+			var done system.PingCompleted
+			if err := json.Unmarshal(ev.Data, &done); err != nil || done.TaskID != info.ID {
+				continue
+			}
+			_, err := fmt.Fprintf(stdout,
+				"görev işlendi: kaynak=%s kuyruk_gecikmesi=%.2f ms toplam=%.2f ms\n",
+				ev.Source, done.QueueLatencyMS, float64(time.Since(start).Microseconds())/1000)
+			return err
+		}
 	}
 }

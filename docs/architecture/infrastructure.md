@@ -97,8 +97,8 @@ Kurallar:
 
 | Servis | İmaj | Port (yalnızca 127.0.0.1) | Not |
 |--------|------|---------------------------|-----|
-| `postgres` | `postgres:17-alpine` | 5442 → 5432 | Named volume `baz_pg_data` |
-| `redis` | `redis:7-alpine` | 6389 → 6379 | AOF açık |
+| `postgres` | `postgres:18.7-alpine` | 5442 → 5432 | Named volume `baz_pg_data` (ADR-016) |
+| `redis` | `redis:8.4.10-alpine` | 6389 → 6379 | AOF (everysec), `noeviction`, 256 MB, parola zorunlu (ADR-017) |
 | `backend` (profil: `full`) | `infra/docker/backend.Dockerfile` | 8410 | Opsiyonel |
 | `frontend` (profil: `full`) | `infra/docker/frontend.Dockerfile` | 3410 | Opsiyonel |
 

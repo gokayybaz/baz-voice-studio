@@ -11,7 +11,7 @@ Durumlar: ⬜ Bekliyor · 🟦 Devam ediyor · ✅ Tamamlandı · ⛔ Bloke
 | 01.03 | Go Backend Bootstrap | Go modülü, Chi, config, slog, standart yanıt/hata paketi, `/system/health` (yalnızca süreç), graceful shutdown, golangci-lint | `go test ./...`, `go vet`, lint, health endpoint 200 | 01.01 | ✅ |
 | 01.04 | Python AI Engine Bootstrap | uv projesi, FastAPI, config, structlog, `device_manager` (gerçek tespit), `/v1/health`, ruff + mypy + pytest | pytest yeşil, M4 Pro'da `mps: true, cuda: false` | 01.01 | ✅ |
 | 01.05 | PostgreSQL Integration | docker-compose (postgres), pgxpool, goose, ilk migration (users, settings, system_events), sqlc, health'e DB kontrolü | Migration up/down, entegrasyon testi | 01.03 | ✅ |
-| 01.06 | Redis Integration | Redis compose servisi, Asynq client/server, örnek `system:ping` task, Redis Pub/Sub event bus | Task enqueue→işleme testi, health'e Redis | 01.05 | ⬜ |
+| 01.06 | Redis Integration | Redis compose servisi, Asynq client/server, örnek `system:ping` task, Redis Pub/Sub event bus | Task enqueue→işleme testi, health'e Redis | 01.05 | ✅ |
 | 01.07 | Shared Configuration & Contracts | `contracts/openapi.yaml` + `engine.openapi.yaml`, oapi-codegen, openapi-typescript, engine client (Go), ortak env şeması | Üretilen kod derlenir; sözleşme testi | 01.02–01.04 | ⬜ |
 | 01.08 | Design System | Token'lar (dark/light), Geist + JetBrains Mono (yerel font dosyaları, TD-003), temel shadcn bileşenleri, Motion presetleri, reduced-motion | Kontrast ölçümü, bileşen testleri | 01.02 | ⬜ |
 | 01.09 | Application Shell | Sidebar (gruplar, daralma, drawer), Topbar, Inspector, tema değiştirici, next-intl (tr/en), tüm route'lar + "Geliştirme aşamasında" ekranları | Responsive + a11y kontrolü, Playwright navigasyon testi | 01.08 | ⬜ |

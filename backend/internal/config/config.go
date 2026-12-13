@@ -28,6 +28,21 @@ type Config struct {
 	LogLevel string `env:"BAZ_LOG_LEVEL" envDefault:"INFO"`
 	API      APIConfig
 	Database DatabaseConfig
+	Redis    RedisConfig
+	Worker   WorkerConfig
+}
+
+// RedisConfig configures Redis (task queue and event bus).
+type RedisConfig struct {
+	URL            string        `env:"BAZ_REDIS_URL"             envDefault:"redis://:change-me-local-only@127.0.0.1:6389/0"`
+	ConnectTimeout time.Duration `env:"BAZ_REDIS_CONNECT_TIMEOUT" envDefault:"15s"`
+}
+
+// WorkerConfig configures the Asynq task worker.
+type WorkerConfig struct {
+	// Embedded runs the worker inside the API process (development default).
+	Embedded    bool `env:"BAZ_EMBEDDED_WORKER"    envDefault:"true"`
+	Concurrency int  `env:"BAZ_WORKER_CONCURRENCY" envDefault:"4"`
 }
 
 // DatabaseConfig configures PostgreSQL access. The default URL matches the
@@ -111,6 +126,16 @@ func (c Config) Validate() error {
 		errs = append(errs, errors.New("BAZ_DATABASE_CONNECT_TIMEOUT pozitif olmalı"))
 	}
 
+	if err := validateRedisURL(c.Redis.URL); err != nil {
+		errs = append(errs, err)
+	}
+	if c.Redis.ConnectTimeout <= 0 {
+		errs = append(errs, errors.New("BAZ_REDIS_CONNECT_TIMEOUT pozitif olmalı"))
+	}
+	if c.Worker.Concurrency < 1 || c.Worker.Concurrency > 64 {
+		errs = append(errs, fmt.Errorf("BAZ_WORKER_CONCURRENCY 1-64 arasında olmalı: %d", c.Worker.Concurrency))
+	}
+
 	if c.API.ShutdownTimeout <= 0 {
 		errs = append(errs, errors.New("BAZ_API_SHUTDOWN_TIMEOUT pozitif olmalı"))
 	}
@@ -158,6 +183,15 @@ func validateDatabaseURL(raw string) error {
 	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Host == "" ||
 		strings.Trim(u.Path, "/") == "" {
 		return errors.New("BAZ_DATABASE_URL geçersiz (biçim: postgres://kullanıcı:parola@host:port/veritabanı)")
+	}
+	return nil
+}
+
+// validateRedisURL checks the shape of the URL without echoing it (it may hold a password).
+func validateRedisURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "redis" && u.Scheme != "rediss") || u.Host == "" {
+		return errors.New("BAZ_REDIS_URL geçersiz (biçim: redis://:parola@host:port/db)")
 	}
 	return nil
 }

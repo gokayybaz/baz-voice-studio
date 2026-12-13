@@ -63,8 +63,8 @@ api-check: ## Go: format kontrolü + vet + golangci-lint + testler
 
 # ── Altyapı (Docker) ve veritabanı ──────────────────────────
 
-infra-up: ## PostgreSQL'i başlatır ve sağlıklı olmasını bekler (127.0.0.1:5442)
-	$(COMPOSE) up -d --wait postgres
+infra-up: ## PostgreSQL ve Redis'i başlatır, sağlıklı olmalarını bekler
+	$(COMPOSE) up -d --wait postgres redis
 
 infra-down: ## Altyapı konteynerlerini durdurur (veriler volume'da korunur)
 	$(COMPOSE) down
@@ -91,8 +91,8 @@ db-check: ## Üretilmiş sqlc kodunun güncel olduğunu doğrular
 	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) diff
 	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) vet
 
-test-integration: ## PostgreSQL entegrasyon testleri (önce: make infra-up)
-	cd backend && BAZ_REQUIRE_DB_TESTS=1 go test -race -count=1 ./internal/database/...
+test-integration: ## PostgreSQL ve Redis entegrasyon testleri (önce: make infra-up)
+	cd backend && BAZ_REQUIRE_DB_TESTS=1 go test -race -count=1 ./internal/database/... ./internal/queue/...
 
 # ── AI Engine (Python) ───────────────────────────────────────
 

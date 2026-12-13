@@ -35,5 +35,39 @@ services:
         limits:
           memory: 1g
 
+  redis:
+    image: redis:8.4.10-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-change-me-local-only}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-change-me-local-only}
+    # Asynq, kuyruk anahtarlarının asla silinmemesini gerektirir: noeviction.
+    # AOF (everysec) ile kuyruktaki işler yeniden başlatmada kaybolmaz.
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server
+        --requirepass "$$REDIS_PASSWORD"
+        --appendonly yes
+        --appendfsync everysec
+        --maxmemory 256mb
+        --maxmemory-policy noeviction
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6389}:6379"
+    volumes:
+      - baz_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 3s
+    deploy:
+      resources:
+        limits:
+          memory: 384m
+
 volumes:
   baz_pg_data:
+  baz_redis_data:

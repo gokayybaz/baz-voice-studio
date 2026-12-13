@@ -14,11 +14,11 @@ Repo kökünden:
 | `make api-build` | `backend/bin/baz-server` binary'sini sürüm bilgisiyle derler |
 | `make api-test` | `go test -race ./...` |
 | `make api-check` | gofmt kontrolü + `go vet` + golangci-lint + testler |
-| `make infra-up` / `infra-down` | PostgreSQL'i başlatır / durdurur (veri korunur) |
+| `make infra-up` / `infra-down` | PostgreSQL ve Redis'i başlatır / durdurur (veri korunur) |
 | `make migrate` / `migrate-down` / `migrate-status` | Migration'ları uygular / sonuncuyu geri alır / listeler |
 | `make db-generate` | `queries/*.sql` → `internal/database/dbgen` (sqlc, Docker ile) |
 | `make db-check` | Üretilmiş kodun güncel olduğunu doğrular (`sqlc diff` + `vet`) |
-| `make test-integration` | PostgreSQL entegrasyon testleri. Her koşu geçici bir veritabanı oluşturur ve sonunda siler |
+| `make test-integration` | PostgreSQL ve Redis entegrasyon testleri. PostgreSQL'de geçici bir veritabanı oluşturulur ve sonunda silinir. Redis'te yalnızca 15 numaralı veritabanı kullanılır; boş değilse testler çalışmaz |
 
 Binary komutları:
 
@@ -26,6 +26,8 @@ Binary komutları:
 baz-server          # = baz-server api
 baz-server api      # HTTP API (açılışta DB bağlantısı + migration)
 baz-server migrate up|down|status
+baz-server worker   # görev worker'ı, ayrı süreç
+baz-server queue ping  # görev ekler, worker'ın olayını bekler, gecikmeyi yazar
 baz-server version  # sürüm ve commit
 ```
 
@@ -45,6 +47,10 @@ Ortam değişkenleri ile yapılır (bkz. kökteki [.env.example](../.env.example
 | `BAZ_DATABASE_MAX_CONNS` | `10` | Havuzdaki en fazla bağlantı (1–100) |
 | `BAZ_DATABASE_CONNECT_TIMEOUT` | `15s` | Açılışta PostgreSQL'in hazır olması için beklenecek süre |
 | `BAZ_DATABASE_AUTO_MIGRATE` | `true` | Açılışta bekleyen migration'ları uygular |
+| `BAZ_REDIS_URL` | yerel compose adresi | Redis bağlantı adresi; parola maskelenir |
+| `BAZ_REDIS_CONNECT_TIMEOUT` | `15s` | Açılışta Redis için beklenecek süre |
+| `BAZ_EMBEDDED_WORKER` | `true` | Worker'ı API süreci içinde çalıştırır |
+| `BAZ_WORKER_CONCURRENCY` | `4` | Aynı anda işlenecek en fazla görev (1–64) |
 
 Geçersiz yapılandırmada sunucu başlamaz ve tüm hataları tek seferde listeler.
 
@@ -60,9 +66,12 @@ internal/
 ├── config/            # Ortam değişkenleri + .env ayrıştırıcı + doğrulama
 ├── database/          # pgxpool bağlantısı, goose migrator, entegrasyon testleri
 │   └── dbgen/         # sqlc üretimi — elle düzenlenmez
+├── redisx/            # Paylaşılan Redis istemcisi (+ redistest: izole test DB'si)
+├── queue/             # Asynq istemcisi ve worker
+├── events/            # Redis Pub/Sub olay veriyolu
 ├── logging/           # slog (development: text, production: JSON)
 ├── middleware/        # RequestID, AccessLog, Recoverer, SecurityHeaders, CORS
-├── modules/system/    # GET /api/v1/system/health
+├── modules/system/    # GET /api/v1/system/health, system:ping görevi
 ├── pkg/
 │   ├── apierror/      # Standart hata tipi ve kodları
 │   ├── httpx/         # Standart yanıt zarfları
@@ -84,7 +93,7 @@ Yanıt biçimi:
   "meta": { "request_id": "..." } }
 ```
 
-PostgreSQL erişilemezse `status: "down"` ve HTTP `503` döner. Kontrolün `error` alanı yalnızca genel bir neden içerir; sürücü ayrıntıları loga yazılır.
+PostgreSQL erişilemezse `status: "down"` ve HTTP `503` döner. Redis veya worker erişilemezse `status: "degraded"` ve HTTP `200` döner. Kontrolün `error` alanı yalnızca genel bir neden içerir; sürücü ayrıntıları loga yazılır.
 
 Hata biçimi:
 
