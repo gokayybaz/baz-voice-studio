@@ -1,0 +1,105 @@
+# Backend Mimarisi — Go Modüler Monolit
+
+## 1. Teknoloji Seçimleri
+
+| Konu | Seçim | Gerekçe |
+|------|-------|---------|
+| Dil | Go 1.26 (kurulu kararlı sürüm) | Tek binary, düşük kaynak tüketimi |
+| Router | **Chi** | `net/http` uyumlu, middleware zinciri sade, ek soyutlama yok |
+| DB sürücüsü | **pgx/v5** + pgxpool | En performanslı Postgres sürücüsü |
+| Sorgular | **sqlc** | Tip güvenli, el yazımı SQL, ORM yok |
+| Migration | **goose** (SQL dosyaları) | Basit, embed edilebilir, up/down |
+| Kuyruk | **Asynq** (Redis) | Retry, zamanlama, iptal, unique task desteği |
+| Olaylar | Redis Pub/Sub → SSE | Worker ve API ayrı süreçlerde çalışsa da olaylar UI'a ulaşır |
+| Kimlik | Session cookie (HttpOnly, SameSite=Strict) + API key | Yerel tek kullanıcı için JWT'den daha güvenli ve basit |
+| API dokümantasyonu | OpenAPI 3.1 (`contracts/openapi.yaml`), **oapi-codegen** ile tipler | Sözleşme önce (contract-first) |
+| Sistem metrikleri | gopsutil + macOS'a özel ölçümler (`vm_stat`, `memory_pressure`) | Gerçek değerler |
+| Log | `log/slog` | Standart kütüphane |
+
+## 2. Süreç Modları
+
+Tek binary, iki mod:
+
+```
+baz-server api      # HTTP API + SSE
+baz-server worker   # Asynq worker (indirme, kurulum, üretim, benchmark işleri)
+baz-server migrate  # Migration çalıştırma
+```
+
+Geliştirmede `api` modu worker'ı aynı süreçte de başlatabilir (`BAZ_EMBEDDED_WORKER=true`).
+
+## 3. Modül Yapısı
+
+Her modül aynı iç düzene sahiptir; ek katman yalnızca gerektiğinde eklenir:
+
+```
+internal/modules/models/
+├── handler.go      # HTTP katmanı (decode → service → encode)
+├── service.go      # İş kuralları
+├── repository.go   # sqlc sorgularını saran ince katman (gerekirse)
+├── tasks.go        # Asynq task tanımları ve handler'ları
+├── types.go        # Domain tipleri
+└── service_test.go
+```
+
+Modüller arası bağımlılık kuralları:
+
+- Modüller birbirinin `handler`'ını değil **service arayüzünü** kullanır.
+- Döngüsel bağımlılık yasaktır; ortak ihtiyaçlar `infrastructure/` veya `pkg/` altına çıkar.
+- Veritabanı transaction'ı service katmanında açılır (`database.WithTx`).
+
+| Modül | Sorumluluk |
+|-------|------------|
+| `auth` | Oturum, API anahtarları, ilk kullanıcı kurulumu |
+| `users` | Kullanıcı profili |
+| `settings` | Uygulama ve kullanıcı ayarları (key/value JSONB) |
+| `projects` | Projeler, klasörler, etiketler, proje varlıkları |
+| `voices` | Ses profilleri, referanslar, onay kayıtları, model bağlamaları |
+| `models` | Registry senkronu, HF Hub, indirme, kurulum, aktivasyon |
+| `generations` | TTS / VC / STT üretim job'ları ve sonuçları |
+| `audio` | Yükleme, ses varlıkları, işleme job'ları, akış/indirme |
+| `benchmarks` | Benchmark tanımları, koşular, metrikler |
+| `jobs` | Ortak job görünümü, iptal, SSE olay yayını |
+| `system` | Health, kaynaklar, worker durumu |
+
+## 4. Standart API Yanıt Formatı
+
+Başarılı:
+
+```json
+{ "data": { ... }, "meta": { "request_id": "..." } }
+```
+
+Liste:
+
+```json
+{ "data": [ ... ], "meta": { "request_id": "...", "page": { "next_cursor": "...", "limit": 50 } } }
+```
+
+Hata:
+
+```json
+{
+  "error": {
+    "code": "MODEL_INSUFFICIENT_MEMORY",
+    "message": "Bu modeli yüklemek için yeterli bellek yok. Başka bir modeli devre dışı bırakmayı deneyin.",
+    "details": { "required_mb": 9200, "available_mb": 6100 },
+    "request_id": "..."
+  }
+}
+```
+
+Hata kodları (ilk set): `VALIDATION_FAILED`, `NOT_FOUND`, `CONFLICT`, `UNAUTHORIZED`, `MODEL_NOT_FOUND`, `MODEL_INSUFFICIENT_MEMORY`, `MODEL_UNSUPPORTED_DEVICE`, `MODEL_LOAD_FAILED`, `AUDIO_INVALID_REFERENCE`, `AUDIO_INVALID_FORMAT`, `TRANSCRIPT_MISSING`, `DOWNLOAD_INTERRUPTED`, `CHECKSUM_MISMATCH`, `WORKER_UNAVAILABLE`, `LANGUAGE_UNSUPPORTED`, `GENERATION_TIMEOUT`, `INTERNAL`.
+
+## 5. Job Modeli
+
+Tüm uzun işlemler (indirme, kurulum, aktivasyon, üretim, işleme, benchmark) aynı durum makinesini kullanır:
+
+```
+queued → running → (succeeded | failed | cancelled)
+          ↘ cancelling ↗
+```
+
+- Job satırı DB'de, task Redis'te. Redis kaybolsa bile `queued` job'lar açılışta yeniden kuyruğa alınır (reconciliation).
+- İlerleme `progress` (0–1) + `stage` metni olarak saklanır ve SSE ile yayınlanır.
+- Asynq `Unique` seçeneği ile aynı model için çift indirme engellenir.

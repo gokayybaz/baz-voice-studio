@@ -1,0 +1,82 @@
+# Veritabanı Tasarımı — PostgreSQL
+
+## Kurallar
+
+- Tüm birincil anahtarlar `uuid` (`gen_random_uuid()`, uygulama tarafında UUIDv7 tercih edilir — sıralanabilir).
+- Her tabloda `created_at timestamptz not null default now()` ve `updated_at timestamptz not null default now()` (trigger ile güncellenir).
+- Değişken metadata için `jsonb` (ör. model capability'leri, üretim ayarları).
+- Ses dosyaları DB'de **tutulmaz**; `storage_path` (baz-data köküne göre göreli yol) + metadata tutulur.
+- Silme: kullanıcı verisinde `deleted_at` ile yumuşak silme + arka planda dosya temizliği; ilişkiler `ON DELETE` kuralları ile açıkça tanımlanır.
+- Migration: goose, `backend/migrations/NNNN_name.sql`.
+
+## ER Diyagramı
+
+```mermaid
+erDiagram
+    users ||--o{ settings : has
+    users ||--o{ api_keys : owns
+    users ||--o{ projects : owns
+    users ||--o{ voice_profiles : owns
+
+    projects ||--o{ project_assets : contains
+    projects }o--o| voice_profiles : "default voice"
+    projects }o--o| models : "default model"
+    project_folders ||--o{ projects : groups
+
+    voice_profiles ||--o{ voice_references : has
+    voice_profiles ||--o{ voice_consents : "consent records"
+    voice_profiles ||--o{ voice_model_bindings : "per-model conditioning"
+    voice_references }o--|| audio_assets : "file"
+    voice_model_bindings }o--|| model_versions : for
+
+    models ||--o{ model_versions : has
+    model_versions ||--o{ model_downloads : "download attempts"
+    model_versions ||--o| model_installations : installed_as
+    model_installations ||--o{ model_activations : "activation history"
+
+    generation_jobs }o--|| model_versions : uses
+    generation_jobs }o--o| voice_profiles : uses
+    generation_jobs }o--o| projects : in
+    generation_jobs ||--o{ generation_results : produces
+    generation_results }o--|| audio_assets : file
+
+    audio_assets ||--o{ audio_processing_jobs : input
+    audio_processing_jobs }o--o| audio_assets : output
+
+    benchmarks ||--o{ benchmark_runs : has
+    benchmark_runs }o--|| model_versions : tests
+    benchmark_runs ||--o{ benchmark_metrics : records
+    benchmark_runs }o--o| audio_assets : output
+
+    system_events }o--o| users : actor
+```
+
+## Tablolar (özet)
+
+| Tablo | Önemli alanlar |
+|-------|----------------|
+| `users` | `id, display_name, email?, password_hash, locale (tr), created_at` |
+| `api_keys` | `id, user_id, name, prefix, hash, scopes text[], last_used_at, revoked_at` |
+| `settings` | `id, user_id?, key, value jsonb` — `unique(user_id, key)` |
+| `project_folders` | `id, user_id, parent_id?, name` |
+| `projects` | `id, user_id, folder_id?, name, description, kind, language, default_voice_id?, default_model_id?, generation_settings jsonb, tags text[], deleted_at` |
+| `project_assets` | `id, project_id, kind (text_document/audio), title, content text?, audio_asset_id?, position` |
+| `voice_profiles` | `id, user_id, name, description, language, accent, gender_presentation?, tags text[], avatar_path?, status (draft/ready/archived), metadata jsonb, deleted_at` |
+| `voice_consents` | `id, voice_profile_id, consent_type (self/third_party), statement_version, confirmed_at, ip/agent metadata` |
+| `voice_references` | `id, voice_profile_id, audio_asset_id, transcript, transcript_source (manual/asr), analysis jsonb (duration, sr, loudness, clipping...), is_primary` |
+| `voice_model_bindings` | `id, voice_profile_id, model_version_id, status, conditioning_path?, compatibility jsonb, error?` — `unique(voice_profile_id, model_version_id)` |
+| `models` | `id, model_key (ör. anka-tts), name, provider, task, description, repository, license, license_url, architecture, source (registry/hf/manual)` |
+| `model_versions` | `id, model_id, version, download_url, files jsonb (yol, boyut, sha256), languages jsonb, supported_devices text[], runtime, capabilities jsonb, dependencies jsonb, compatibility jsonb, download_size_bytes, parameter_count?, documentation_url, trust_remote_code bool` |
+| `model_downloads` | `id, model_version_id, status (pending/downloading/paused/verifying/completed/failed/cancelled), bytes_total, bytes_done, speed_bps, error?, started_at, finished_at` |
+| `model_installations` | `id, model_version_id unique, status (installing/installed/failed/removing), install_path, env_path, measured_memory_mb?, smoke_test jsonb, installed_at` |
+| `model_activations` | `id, installation_id, state (loading/ready/running/stopped/failed), device, load_time_ms?, memory_mb?, started_at, stopped_at, error?` |
+| `generation_jobs` | `id, user_id, project_id?, kind (tts/vc/stt/preview), status, model_version_id, voice_profile_id?, input jsonb (metin/ayarlar), progress, stage, error jsonb?, queued_at, started_at, finished_at` |
+| `generation_results` | `id, job_id, audio_asset_id?, transcript jsonb?, metrics jsonb (rtf, first_audio_ms, total_ms, peak_mem_mb)` |
+| `audio_assets` | `id, user_id, origin (upload/generated/processed/recording), storage_path, original_name, mime, format, duration_ms, sample_rate, channels, bit_depth?, size_bytes, sha256, waveform_path?, analysis jsonb, deleted_at` |
+| `audio_processing_jobs` | `id, input_asset_id, output_asset_id?, operations jsonb, status, progress, error?` |
+| `benchmarks` | `id, user_id, name, test_set jsonb, reference_asset_id, repetitions (>=3), status` |
+| `benchmark_runs` | `id, benchmark_id, model_version_id, sentence_index, repetition, status, output_asset_id?` |
+| `benchmark_metrics` | `id, run_id, metric (load_time_ms/first_audio_ms/total_ms/rtf/peak_ram_mb/cpu_pct/gpu_pct/speaker_similarity/wer/cer/mos), value double, kind (automatic/human), metadata jsonb` |
+| `system_events` | `id, level, source, code, message, payload jsonb, actor_user_id?` |
+
+> Not: Prompt'taki `jobs` ihtiyacı için ayrı genel bir tablo yerine görev tiplerine özgü tablolar (`generation_jobs`, `audio_processing_jobs`, `model_downloads`, ...) kullanılır; Job Queue ekranı bunları bir SQL view (`v_jobs`) üzerinden birleşik gösterir.

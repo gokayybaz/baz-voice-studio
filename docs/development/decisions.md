@@ -1,0 +1,62 @@
+# Mimari Karar Kayıtları (ADR)
+
+Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile değiştirilir.
+
+## ADR-001 — Monorepo, pnpm workspace, kökte `contracts/`
+
+- **Bağlam:** Üç dilde (TS, Go, Python) üç servis; API sözleşmesinin iki taraf arasında kaymaması gerekiyor.
+- **Karar:** Tek repo. Kökte `frontend/`, `backend/`, `ai-engine/`, `contracts/`, `registry/`, `infra/`, `scripts/`, `docs/`. JS tarafı pnpm workspace; görev orkestrasyonu Makefile (dil bağımsız).
+- **Sonuç:** Tek commit ile uçtan uca değişiklik; Turborepo gibi ek araç gerekmiyor.
+
+## ADR-002 — Go modüler monolit: Chi + pgx + sqlc + goose + Asynq
+
+- **Bağlam:** Gin veya Chi; ORM ya da SQL.
+- **Karar:** Chi (`net/http` uyumlu, ek soyutlama yok), pgx/v5, sqlc, goose, Asynq. Tek binary; `api`, `worker`, `migrate` modları.
+- **Sonuç:** Tip güvenli SQL, mikroservis karmaşıklığı yok.
+
+## ADR-003 — AI engine macOS'ta Docker dışında, yerel çalışır
+
+- **Bağlam:** Docker Desktop on macOS, Linux VM içinde çalışır ve Metal/MPS'e erişemez.
+- **Karar:** PostgreSQL ve Redis Docker Compose'da; AI engine her zaman yerel (`uv`). Linux + NVIDIA'da opsiyonel Docker imajı.
+- **Sonuç:** Apple Silicon GPU tam kullanılır; geliştirme komutu `make dev` bunları birlikte yönetir.
+
+## ADR-004 — Model başına izole uv ortamı ve ayrı runtime süreci
+
+- **Bağlam:** XTTS, F5/Anka, Qwen3-TTS ve Whisper çakışan bağımlılıklar ister; tek süreçte bir modelin çökmesi hepsini düşürür; PyTorch MPS belleği süreç içinde tam iade edilmez.
+- **Karar:** Hafif bir orkestratör (FastAPI) + her model için `baz-data/models/environments/<model>` altında uv venv ve ayrı runtime süreci. Orkestratör ↔ runtime: stdio üzerinden JSON-RPC; ses verisi yalnızca dosya yolu olarak taşınır.
+- **Sonuç:** Hata ve bağımlılık izolasyonu, gerçek bellek iadesi. Bedeli: model başına ilk yükleme süreci başlatma maliyeti (~1–3 sn) ve disk kullanımı (torch tekrarları; uv hardlink cache ile azaltılır).
+
+## ADR-005 — Go ↔ Python iletişimi: localhost REST + SSE
+
+- **Bağlam:** REST veya gRPC.
+- **Karar:** Phase 01–06'da REST/JSON + SSE (FastAPI ile en az sürtünme, curl ile test edilebilir). Sözleşme `contracts/engine.openapi.yaml`. Paylaşılan token ile kimlik doğrulama.
+- **Sonuç:** gRPC'ye geçiş gerekirse yalnızca `infrastructure/python` istemcisi ve engine API katmanı değişir.
+
+## ADR-006 — Python veritabanına bağlanmaz
+
+- **Karar:** Tüm kalıcı durum Go backend'de. Engine sonuçları dosya yolu + metrik olarak döner, Go yazar.
+- **Sonuç:** Tek veri sahibi; şema değişiklikleri tek yerde.
+
+## ADR-007 — Kimlik doğrulama: yerel oturum + API anahtarı
+
+- **Bağlam:** JWT veya session.
+- **Karar:** Tek kullanıcılı yerel uygulama için HttpOnly + SameSite=Strict session cookie; harici entegrasyonlar için kapsamlı API anahtarları. Phase 01–06'da API yalnızca `127.0.0.1`'e bağlı ve varsayılan yerel kullanıcı ile çalışır; Phase 07'de login zorunlu hale gelir.
+- **Sonuç:** Token sızıntısı riski düşük; erken fazlarda sürtünme yok. **Risk:** Phase 07'ye kadar yerel makinedeki diğer süreçler API'ye erişebilir → teknik borç olarak kayıtlı.
+
+## ADR-008 — Model metadata registry YAML'da, ağırlıklar ayrı
+
+- **Karar:** `registry/catalog/*.yaml` küratörlü metadata (lisans, diller + destek seviyesi, cihazlar, dosyalar + SHA-256). Backend açılışta DB'ye senkronlar. HF Hub verisi zenginleştirme içindir, doğruluk kaynağı değildir. Ağırlıklar `baz-data/models/installed/`.
+- **Sonuç:** Hardcoded liste yok; yeni model = yeni YAML + adapter.
+
+## ADR-009 — `trust_remote_code` varsayılan kapalı
+
+- **Karar:** Hiçbir model reposundaki Python kodu otomatik çalıştırılmaz. Adapter kodu bu repodadır ve gözden geçirilmiştir. Bir model uzak kod gerektirirse, kullanıcıya açık uyarı + model başına onay gerekir ve bu onay DB'de kaydedilir.
+
+## ADR-010 — i18n: next-intl, varsayılan Türkçe
+
+- **Karar:** Kullanıcıya görünen tüm metinler `i18n/messages/tr.json` üzerinden; `en` ikinci dil. Backend hata mesajları `code` ile döner, Türkçe mesaj varsayılandır, frontend gerekirse `code` üzerinden çevirir.
+
+## ADR-011 — Python 3.12 orkestratör
+
+- **Bağlam:** Sistemde 3.9 (eski), uv ile 3.12/3.13 mevcut. PyTorch ve ses kütüphanelerinin en geniş desteği 3.11–3.12'de.
+- **Karar:** Orkestratör 3.12. Runtime'lar model gereksinimine göre 3.11 veya 3.12 kullanabilir (uv otomatik indirir).
