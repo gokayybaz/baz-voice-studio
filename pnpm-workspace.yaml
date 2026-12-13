@@ -1,2 +1,7 @@
 packages:
   - "frontend"
+
+# Kurulum betiği çalıştırması gerekmeyen bağımlılıklar
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver

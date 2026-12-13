@@ -3,14 +3,14 @@
 **Son güncelleme:** 2026-12-13
 **Aktif faz:** Phase 01 — Foundation
 **Aktif spike:** —
-**Sıradaki spike:** 01.02 — Next.js Application Setup
+**Sıradaki spike:** 01.03 — Go Backend Bootstrap
 
 ## Phase 01 — Foundation
 
 | Spike | Ad | Durum | Başlangıç | Tamamlanma | Commit | Testler | Sonraki |
 |-------|----|-------|-----------|------------|--------|---------|---------|
-| 01.01 | Monorepo Initialization | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | ilk commit (`git log --grep "Spike 01.01"`) | doctor ✔ · test-repo ✔ · shellcheck ✔ | 01.02 |
-| 01.02 | Next.js Application Setup | ⬜ Bekliyor | — | — | — | — | 01.03 |
+| 01.01 | Monorepo Initialization | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `12bfdfc` | doctor ✔ · test-repo ✔ · shellcheck ✔ | 01.02 |
+| 01.02 | Next.js Application Setup | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | bu commit (`git log --grep "Spike 01.02"`) | tsc ✔ · eslint ✔ · prettier ✔ · vitest 6/6 ✔ · build ✔ · tarayıcı ✔ | 01.03 |
 | 01.03 | Go Backend Bootstrap | ⬜ Bekliyor | — | — | — | — | 01.04 |
 | 01.04 | Python AI Engine Bootstrap | ⬜ Bekliyor | — | — | — | — | 01.05 |
 | 01.05 | PostgreSQL Integration | ⬜ Bekliyor | — | — | — | — | 01.06 |
@@ -26,7 +26,7 @@
 
 | Faz | Ad | Durum |
 |-----|----|-------|
-| 01 | Foundation | 🟦 Devam ediyor (1/12) |
+| 01 | Foundation | 🟦 Devam ediyor (2/12) |
 | 02 | Model Infrastructure | ⬜ |
 | 03 | Voice Cloning | ⬜ |
 | 04 | TTS Studio | ⬜ |
@@ -37,9 +37,10 @@
 ## Git
 
 - Branch: `main`
-- Remote: **yapılandırılmadı** — push bekliyor
+- Remote: `origin` → https://github.com/gokayybaz/baz-voice-studio
 
 ## Açık Riskler
 
 - Model lisansları ve Türkçe destek seviyeleri henüz doğrulanmadı (TD-002).
 - Phase 07'ye kadar API kimlik doğrulaması yok, yalnızca localhost (TD-001).
+- Yazı tipleri build sırasında Google'dan indiriliyor; 01.08'de yerel fontlara geçilecek (TD-003).

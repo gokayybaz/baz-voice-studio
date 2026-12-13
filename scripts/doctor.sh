@@ -56,7 +56,7 @@ fi
 echo
 echo "Gerekli araçlar"
 check "git"    "2.40"  "git --version"     '[0-9]+\.[0-9]+(\.[0-9]+)?' yes "https://git-scm.com"
-check "node"   "22.0"  "node --version"    '[0-9]+\.[0-9]+\.[0-9]+'    yes "brew install node"
+check "node"   "24.15"  "node --version"    '[0-9]+\.[0-9]+\.[0-9]+'    yes "brew install node"
 check "pnpm"   "10.0"  "pnpm --version"    '[0-9]+\.[0-9]+\.[0-9]+'    yes "corepack enable pnpm"
 check "go"     "1.25"  "go version"        '[0-9]+\.[0-9]+(\.[0-9]+)?' yes "brew install go"
 check "uv"     "0.5"   "uv --version"      '[0-9]+\.[0-9]+\.[0-9]+'    yes "brew install uv"

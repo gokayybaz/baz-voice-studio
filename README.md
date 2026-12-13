@@ -27,7 +27,7 @@ Ses kayıtlarınız ve ses profilleriniz bilgisayarınızdan çıkmaz. Cloud ent
 
 ## Hızlı Başlangıç
 
-Ön koşullar: Git, Node.js ≥ 22, pnpm ≥ 10, Go ≥ 1.25, uv, Docker Desktop. Opsiyonel: FFmpeg.
+Ön koşullar: Git, Node.js ≥ 24.15, pnpm ≥ 10, Go ≥ 1.25, uv, Docker Desktop. Opsiyonel: FFmpeg.
 
 ```bash
 git clone <repo-url> baz-voice-studio
@@ -36,7 +36,14 @@ cp .env.example .env
 make doctor
 ```
 
-Servisleri başlatma komutları (`make dev`, `make infra-up`) ilgili spike'larda eklenecektir.
+Web arayüzünü başlatmak için:
+
+```bash
+pnpm install
+make web-dev
+```
+
+Ardından http://localhost:3000 adresini açın. Backend ve AI engine komutları ilgili spike'larda eklenecektir.
 
 ## Dokümantasyon
 

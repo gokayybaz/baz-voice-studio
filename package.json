@@ -2,15 +2,18 @@
   "name": "baz-voice-studio",
   "version": "0.1.0",
   "private": true,
-  "description": "BAZ Voice Studio — Local AI Voice Production Platform. Your Voice. Your Studio. Your AI.",
+  "description": "BAZ Voice Studio \u2014 Local AI Voice Production Platform. Your Voice. Your Studio. Your AI.",
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.32.1",
   "engines": {
-    "node": ">=22",
+    "node": ">=24.15",
     "pnpm": ">=10"
   },
   "scripts": {
     "doctor": "bash scripts/doctor.sh",
-    "test:repo": "bash scripts/test-repo.sh"
+    "test:repo": "bash scripts/test-repo.sh",
+    "dev:web": "pnpm --filter @baz/frontend dev",
+    "build:web": "pnpm --filter @baz/frontend build",
+    "check:web": "pnpm --filter @baz/frontend check"
   }
 }
