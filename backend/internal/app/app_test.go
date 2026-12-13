@@ -3,10 +3,12 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,7 +21,7 @@ func testApp(t *testing.T) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(cfg, slog.New(slog.DiscardHandler))
+	return New(cfg, slog.New(slog.DiscardHandler), Deps{})
 }
 
 func TestHealthEndpoint(t *testing.T) {
@@ -122,5 +124,41 @@ func TestRunServesAndShutsDownGracefully(t *testing.T) {
 	if resp, err := http.DefaultClient.Do(req.Clone(context.Background())); err == nil {
 		_ = resp.Body.Close()
 		t.Error("kapatmadan sonra bağlantı reddedilmeli")
+	}
+}
+
+type pingerFunc func(context.Context) error
+
+func (f pingerFunc) Ping(ctx context.Context) error { return f(ctx) }
+
+func TestHealthReportsDatabaseDownWithoutLeakingDetails(t *testing.T) {
+	cfg, err := config.Load(map[string]string{"BAZ_ENV": "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failing := pingerFunc(func(context.Context) error {
+		return errors.New("failed to connect to `user=baz database=gizli_db`: 127.0.0.1:5442")
+	})
+	a := New(cfg, slog.New(slog.DiscardHandler), Deps{DB: failing})
+
+	rec := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/system/health", nil))
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("kritik kontrol düşünce 503 bekleniyordu, alınan %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `"name":"postgres"`) || !strings.Contains(body, `"status":"down"`) {
+		t.Errorf("postgres kontrolü ve down durumu raporlanmalı: %s", body)
+	}
+	if strings.Contains(body, "gizli_db") || strings.Contains(body, "5442") {
+		t.Errorf("sürücü hata ayrıntıları yanıta sızmamalı: %s", body)
+	}
+
+	ok := New(cfg, slog.New(slog.DiscardHandler), Deps{DB: pingerFunc(func(context.Context) error { return nil })})
+	rec = httptest.NewRecorder()
+	ok.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/system/health", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"postgres"`) {
+		t.Errorf("sağlıklı veritabanıyla 200 bekleniyordu: %d %s", rec.Code, rec.Body.String())
 	}
 }

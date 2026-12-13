@@ -3,6 +3,8 @@ package system
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"sync"
 	"time"
@@ -63,6 +65,13 @@ type Service struct {
 	checks       []Check
 	checkTimeout time.Duration
 	now          func() time.Time
+	logger       *slog.Logger
+}
+
+// WithLogger sets the logger that receives full check error details.
+func (s *Service) WithLogger(l *slog.Logger) *Service {
+	s.logger = l
+	return s
 }
 
 // NewService creates a health service. Checks run concurrently on each call.
@@ -74,6 +83,7 @@ func NewService(version, commit string, startedAt time.Time, checks ...Check) *S
 		checks:       checks,
 		checkTimeout: defaultCheckTimeout,
 		now:          time.Now,
+		logger:       slog.New(slog.DiscardHandler),
 	}
 }
 
@@ -126,7 +136,14 @@ func (s *Service) runCheck(ctx context.Context, c Check) CheckResult {
 	}
 	if err != nil {
 		result.Status = StatusFail
-		result.Error = err.Error()
+		// The response only carries a generic reason: driver errors can contain
+		// user names, database names and addresses. Details go to the log.
+		result.Error = "kontrol başarısız"
+		if errors.Is(err, context.DeadlineExceeded) {
+			result.Error = "zaman aşımı"
+		}
+		s.logger.WarnContext(ctx, "sağlık kontrolü başarısız",
+			slog.String("check", c.Name), slog.Bool("critical", c.Critical), slog.Any("error", err))
 	}
 	return result
 }

@@ -27,6 +27,17 @@ type Config struct {
 	Env      string `env:"BAZ_ENV"       envDefault:"development"`
 	LogLevel string `env:"BAZ_LOG_LEVEL" envDefault:"INFO"`
 	API      APIConfig
+	Database DatabaseConfig
+}
+
+// DatabaseConfig configures PostgreSQL access. The default URL matches the
+// docker-compose defaults in .env.example.
+type DatabaseConfig struct {
+	URL            string        `env:"BAZ_DATABASE_URL"             envDefault:"postgres://baz:change-me-local-only@127.0.0.1:5442/baz_voice_studio?sslmode=disable"`
+	MaxConns       int32         `env:"BAZ_DATABASE_MAX_CONNS"       envDefault:"10"`
+	ConnectTimeout time.Duration `env:"BAZ_DATABASE_CONNECT_TIMEOUT" envDefault:"15s"`
+	// AutoMigrate applies pending migrations when the API starts.
+	AutoMigrate bool `env:"BAZ_DATABASE_AUTO_MIGRATE" envDefault:"true"`
 }
 
 // APIConfig configures the HTTP API server.
@@ -90,6 +101,16 @@ func (c Config) Validate() error {
 		}
 	}
 
+	if err := validateDatabaseURL(c.Database.URL); err != nil {
+		errs = append(errs, err)
+	}
+	if c.Database.MaxConns < 1 || c.Database.MaxConns > 100 {
+		errs = append(errs, fmt.Errorf("BAZ_DATABASE_MAX_CONNS 1-100 arasında olmalı: %d", c.Database.MaxConns))
+	}
+	if c.Database.ConnectTimeout <= 0 {
+		errs = append(errs, errors.New("BAZ_DATABASE_CONNECT_TIMEOUT pozitif olmalı"))
+	}
+
 	if c.API.ShutdownTimeout <= 0 {
 		errs = append(errs, errors.New("BAZ_API_SHUTDOWN_TIMEOUT pozitif olmalı"))
 	}
@@ -126,6 +147,17 @@ func validateOrigin(origin string) error {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
 		(u.Path != "" && u.Path != "/") || u.RawQuery != "" {
 		return fmt.Errorf("BAZ_WEB_ORIGIN geçersiz origin: %q (ör. http://localhost:3410)", origin)
+	}
+	return nil
+}
+
+// validateDatabaseURL checks the shape of the URL without ever echoing it,
+// since it contains the password.
+func validateDatabaseURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Host == "" ||
+		strings.Trim(u.Path, "/") == "" {
+		return errors.New("BAZ_DATABASE_URL geçersiz (biçim: postgres://kullanıcı:parola@host:port/veritabanı)")
 	}
 	return nil
 }

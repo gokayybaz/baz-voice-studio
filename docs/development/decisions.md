@@ -83,3 +83,13 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
 
 - **Karar:** Engine'in tüm `/v1` uçları `Authorization: Bearer <BAZ_ENGINE_TOKEN>` ister (sabit zamanlı karşılaştırma). Token en az 32 karakterdir. `make setup` 256 bitlik rastgele bir token üretir ve `.env` dosyasına (izin 600) yazar. Token yoksa engine başlamaz. Hata mesajları girilen değerleri hiçbir zaman göstermez.
 - **Sonuç:** Engine yalnızca loopback'e bağlı olsa bile aynı makinedeki başka bir süreç token olmadan model çalıştıramaz.
+
+## ADR-016 — PostgreSQL 18, yerleşik UUIDv7 ve gömülü goose migration'ları
+
+- **Bağlam:** Tasarım, sıralanabilir UUIDv7 birincil anahtarları öngörüyordu. PostgreSQL 18 `uuidv7()` fonksiyonunu yerleşik olarak sunuyor.
+- **Karar:**
+  - Veritabanı `postgres:18.7-alpine`; birincil anahtarlar `DEFAULT uuidv7()`. Uygulamanın ayrıca ID üretmesine gerek kalmıyor.
+  - Migration'lar goose v3 `Provider` API'si ile, `embed.FS` üzerinden binary'ye gömülü çalışır. Ayrı bir CLI kurulumu gerekmez: `baz-server migrate up|down|status`.
+  - API açılışında bekleyen migration'lar uygulanır; bu davranış `BAZ_DATABASE_AUTO_MIGRATE=false` ile kapatılabilir.
+  - sqlc, ek kurulum gerektirmemesi için sabitlenmiş Docker imajıyla (`sqlc/sqlc:1.31.1`) çalıştırılır. Üretilen kod repoya eklenir; `make db-check`, kodun SQL ile uyumlu olduğunu doğrular.
+- **Sonuç:** Veritabanı tarafı tek bir binary ve Docker ile çalışır. PostgreSQL 17 ve öncesine geri dönmek için `uuidv7()` yerine uygulama tarafında ID üretmek gerekir.

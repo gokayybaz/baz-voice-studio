@@ -20,6 +20,17 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/version"
 )
 
+// Pinger is satisfied by *pgxpool.Pool.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+// Deps are the external dependencies of the API. A nil field disables the
+// related health check (used by unit tests).
+type Deps struct {
+	DB Pinger
+}
+
 // App is the API application.
 type App struct {
 	cfg    config.Config
@@ -28,8 +39,12 @@ type App struct {
 }
 
 // New builds the application and its HTTP handler.
-func New(cfg config.Config, logger *slog.Logger) *App {
-	health := system.NewService(version.Version, version.Commit, time.Now())
+func New(cfg config.Config, logger *slog.Logger, deps Deps) *App {
+	var checks []system.Check
+	if deps.DB != nil {
+		checks = append(checks, system.Check{Name: "postgres", Critical: true, Run: deps.DB.Ping})
+	}
+	health := system.NewService(version.Version, version.Commit, time.Now(), checks...).WithLogger(logger)
 
 	a := &App{cfg: cfg, logger: logger}
 	a.server = &http.Server{

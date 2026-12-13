@@ -35,6 +35,7 @@ cd baz-voice-studio
 make doctor
 make setup      # .env oluşturur ve engine token'ı üretir
 make install    # JS ve Python bağımlılıkları
+make infra-up   # PostgreSQL (Docker)
 ```
 
 Web arayüzünü başlatmak için:
@@ -51,6 +52,8 @@ Go API'yi başlatmak için:
 ```bash
 make api-dev
 ```
+
+API açılırken PostgreSQL'e bağlanır ve bekleyen migration'ları uygular. Önce `make infra-up` çalışıyor olmalıdır.
 
 Sağlık kontrolü: http://127.0.0.1:8410/api/v1/system/health
 

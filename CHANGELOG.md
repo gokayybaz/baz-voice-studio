@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Eklendi
 
+- **Spike 01.05 — PostgreSQL Integration:** Docker Compose ile PostgreSQL 18.7 (yalnızca loopback), `pgxpool` bağlantı havuzu ve açılışta yeniden deneme, gömülü goose migration'ları (`baz-server migrate up|down|status`, açılışta otomatik), ilk şema (`users`, `settings`, `system_events`, UUIDv7), sqlc ile tip güvenli sorgular, health'e kritik `postgres` kontrolü, API açılış/kapanış olay kaydı, `make infra-*`, `make migrate*`, `make db-*`, `make test-integration`.
 - **Spike 01.04 — Python AI Engine Bootstrap:** uv ile yönetilen Python 3.12 orkestratörü, FastAPI, pydantic-settings, structlog, gerçek donanım/backend tespiti (`mps`, `mlx`, `cuda`, `cpu`), token korumalı `GET /v1/health`, Go ile aynı yanıt/hata biçimi, `make setup` (token üretimi), `make engine-*` komutları.
 - **Spike 01.03 — Go Backend Bootstrap:** Go modüler monolit iskeleti (chi), `.env` destekli ve doğrulamalı yapılandırma, slog, standart yanıt/hata zarfları, RequestID/AccessLog/Recoverer/SecurityHeaders/CORS middleware'leri, `GET /api/v1/system/health`, graceful shutdown, golangci-lint, `make api-*` komutları.
 - **Spike 01.02 — Next.js Application Setup:** Next.js 16.5 (App Router, Turbopack), TypeScript strict, Tailwind CSS 4, shadcn/ui (Radix), ESLint + Prettier, Vitest + React Testing Library, Türkçe başlangıç sayfası, `make web-dev/web-build/web-check`.

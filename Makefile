@@ -8,9 +8,13 @@ VERSION ?= $(shell node -p "require('./package.json').version" 2>/dev/null || ec
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 GO_PKG  := github.com/gokayybaz/baz-voice-studio/backend
 GO_LDFLAGS := -s -w -X $(GO_PKG)/internal/version.Version=$(VERSION) -X $(GO_PKG)/internal/version.Commit=$(COMMIT)
+SQLC_IMAGE := sqlc/sqlc:1.31.1
+COMPOSE    := docker compose --env-file $(if $(wildcard .env),.env,.env.example)
 
 .PHONY: help doctor setup test-repo test install web-dev web-build web-check \
-	api-dev api-build api-test api-check engine-dev engine-test engine-check
+	api-dev api-build api-test api-check engine-dev engine-test engine-check \
+	infra-up infra-down infra-logs infra-ps migrate migrate-down migrate-status \
+	db-generate db-check test-integration test-all
 
 help: ## Kullanılabilir komutları listeler
 	@awk 'BEGIN {FS = ":.*##"; printf "BAZ Voice Studio\n\nKomutlar:\n"} \
@@ -57,6 +61,39 @@ api-check: ## Go: format kontrolü + vet + golangci-lint + testler
 	cd backend && golangci-lint run ./...
 	$(MAKE) api-test
 
+# ── Altyapı (Docker) ve veritabanı ──────────────────────────
+
+infra-up: ## PostgreSQL'i başlatır ve sağlıklı olmasını bekler (127.0.0.1:5442)
+	$(COMPOSE) up -d --wait postgres
+
+infra-down: ## Altyapı konteynerlerini durdurur (veriler volume'da korunur)
+	$(COMPOSE) down
+
+infra-logs: ## Altyapı loglarını izler
+	$(COMPOSE) logs -f
+
+infra-ps: ## Altyapı servislerinin durumunu gösterir
+	$(COMPOSE) ps
+
+migrate: ## Bekleyen veritabanı migration'larını uygular
+	cd backend && go run ./cmd/server migrate up
+
+migrate-down: ## Son migration'ı geri alır
+	cd backend && go run ./cmd/server migrate down
+
+migrate-status: ## Migration durumunu listeler
+	cd backend && go run ./cmd/server migrate status
+
+db-generate: ## SQL sorgularından Go kodunu üretir (sqlc, Docker ile)
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) generate
+
+db-check: ## Üretilmiş sqlc kodunun güncel olduğunu doğrular
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) diff
+	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) vet
+
+test-integration: ## PostgreSQL entegrasyon testleri (önce: make infra-up)
+	cd backend && BAZ_REQUIRE_DB_TESTS=1 go test -race -count=1 ./internal/database/...
+
 # ── AI Engine (Python) ───────────────────────────────────────
 
 engine-dev: ## AI engine'i geliştirme modunda başlatır (http://127.0.0.1:8420)
@@ -73,9 +110,10 @@ engine-check: ## Engine: ruff lint + format kontrolü + mypy (strict) + testler
 
 # ── Tümü ─────────────────────────────────────────────────────
 
-test: test-repo web-check api-check engine-check ## Tüm testleri çalıştırır (servisler eklendikçe genişler)
+test: test-repo web-check api-check engine-check ## Birim testleri ve statik kontroller (Docker gerektirmez)
+
+test-all: test db-check test-integration ## test + sqlc tutarlılığı + PostgreSQL entegrasyon testleri
 
 # Aşağıdaki hedefler ilgili spike'larda eklenecek:
-#   dev        → 01.04 sonrası (frontend, backend, ai-engine birlikte)
-#   infra-up   → 01.05 (PostgreSQL + Redis)
-#   migrate    → 01.05
+#   dev        → frontend, backend, ai-engine birlikte
+#   Redis      → 01.06

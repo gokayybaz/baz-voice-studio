@@ -3,7 +3,7 @@
 **Son güncelleme:** 2026-12-13
 **Aktif faz:** Phase 01 — Foundation
 **Aktif spike:** —
-**Sıradaki spike:** 01.05 — PostgreSQL Integration
+**Sıradaki spike:** 01.06 — Redis Integration
 
 ## Phase 01 — Foundation
 
@@ -12,8 +12,8 @@
 | 01.01 | Monorepo Initialization | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `12bfdfc` | doctor ✔ · test-repo ✔ · shellcheck ✔ | 01.02 |
 | 01.02 | Next.js Application Setup | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `1d7b54d` | tsc ✔ · eslint ✔ · prettier ✔ · vitest 6/6 ✔ · build ✔ · tarayıcı ✔ | 01.03 |
 | 01.03 | Go Backend Bootstrap | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `d7b210e` | go test -race 39/39 ✔ · vet ✔ · golangci-lint ✔ · canlı endpoint ✔ · graceful shutdown ✔ | 01.04 |
-| 01.04 | Python AI Engine Bootstrap | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | bu commit (`git log --grep "Spike 01.04"`) | pytest 24/24 ✔ · ruff ✔ · mypy strict ✔ · canlı endpoint ✔ · M4 Pro: mps ✔ cuda ✘ | 01.05 |
-| 01.05 | PostgreSQL Integration | ⬜ Bekliyor | — | — | — | — | 01.06 |
+| 01.04 | Python AI Engine Bootstrap | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `e532a36` | pytest 24/24 ✔ · ruff ✔ · mypy strict ✔ · canlı endpoint ✔ · M4 Pro: mps ✔ cuda ✘ | 01.05 |
+| 01.05 | PostgreSQL Integration | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | bu commit (`git log --grep "Spike 01.05"`) | Go testleri ✔ · DB entegrasyon 6/6 ✔ · up/down/up ✔ · sqlc diff ✔ · canlı health (DB var/yok) ✔ | 01.06 |
 | 01.06 | Redis Integration | ⬜ Bekliyor | — | — | — | — | 01.07 |
 | 01.07 | Shared Configuration & Contracts | ⬜ Bekliyor | — | — | — | — | 01.08 |
 | 01.08 | Design System | ⬜ Bekliyor | — | — | — | — | 01.09 |
@@ -26,7 +26,7 @@
 
 | Faz | Ad | Durum |
 |-----|----|-------|
-| 01 | Foundation | 🟦 Devam ediyor (4/12) |
+| 01 | Foundation | 🟦 Devam ediyor (5/12) |
 | 02 | Model Infrastructure | ⬜ |
 | 03 | Voice Cloning | ⬜ |
 | 04 | TTS Studio | ⬜ |

@@ -2,12 +2,15 @@
 
 ## Kurallar
 
-- Tüm birincil anahtarlar `uuid` (`gen_random_uuid()`, uygulama tarafında UUIDv7 tercih edilir — sıralanabilir).
+- Tüm birincil anahtarlar `uuid DEFAULT uuidv7()` — PostgreSQL 18'in yerleşik, zamana göre sıralanabilir UUIDv7 üreticisi (ADR-016).
 - Her tabloda `created_at timestamptz not null default now()` ve `updated_at timestamptz not null default now()` (trigger ile güncellenir).
 - Değişken metadata için `jsonb` (ör. model capability'leri, üretim ayarları).
 - Ses dosyaları DB'de **tutulmaz**; `storage_path` (baz-data köküne göre göreli yol) + metadata tutulur.
 - Silme: kullanıcı verisinde `deleted_at` ile yumuşak silme + arka planda dosya temizliği; ilişkiler `ON DELETE` kuralları ile açıkça tanımlanır.
-- Migration: goose, `backend/migrations/NNNN_name.sql`.
+- Migration: goose, `backend/migrations/NNNNN_ad.sql`. Dosyalar binary'ye gömülür; her migration'ın `Down` bölümü zorunludur ve testte up → down → up döngüsü doğrulanır.
+- Sorgular: `backend/queries/*.sql` → sqlc → `internal/database/dbgen` (elle düzenlenmez; `make db-generate`).
+- `CHECK` kısıtları geçersiz veriyi veritabanı düzeyinde de reddeder (seviye, kod biçimi, `jsonb` nesne tipi gibi).
+- Python AI engine veritabanına bağlanmaz (ADR-006).
 
 ## ER Diyagramı
 
@@ -51,7 +54,27 @@ erDiagram
     system_events }o--o| users : actor
 ```
 
-## Tablolar (özet)
+## Uygulanan şema
+
+| Migration | Spike | İçerik |
+|-----------|-------|--------|
+| `00001_foundation.sql` | 01.05 | `set_updated_at()` tetikleyici fonksiyonu, `users`, `settings`, `system_events` |
+
+- `settings.user_id` boşsa ayar uygulama genelidir. `UNIQUE NULLS NOT DISTINCT (user_id, key)` sayesinde aynı anahtar için birden fazla genel kayıt oluşamaz.
+- `system_events` değiştirilemez bir olay kaydıdır, `updated_at` alanı yoktur. API açılış ve kapanışını (`api.started`, `api.stopped`) buraya yazar.
+- `users.password_hash` üretilen Go modelinde `json:"-"` etiketi taşır; hiçbir koşulda JSON'a serileştirilmez.
+
+## Yerel ortam
+
+| | |
+|---|---|
+| İmaj | `postgres:18.7-alpine` (Docker Compose, yalnızca `127.0.0.1:5442`) |
+| Veri | `baz_pg_data` volume'u (`make infra-down` veriyi silmez) |
+| Bağlantı | `pgxpool` (varsayılan 10 bağlantı), `application_name=baz-api`, `timezone=UTC` |
+| Açılış | Bağlantı 15 sn boyunca artan aralıklarla yeniden denenir; ardından bekleyen migration'lar uygulanır (`BAZ_DATABASE_AUTO_MIGRATE`). Eşzamanlı migration'ı PostgreSQL advisory lock engeller |
+| Sağlık | `postgres` kritik kontrolü: erişilemezse `GET /api/v1/system/health` → `503 down`. Sürücü hata ayrıntıları yalnızca loga yazılır |
+
+## Tablolar (hedef model, özet)
 
 | Tablo | Önemli alanlar |
 |-------|----------------|

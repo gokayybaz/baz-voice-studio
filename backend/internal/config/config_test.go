@@ -142,7 +142,40 @@ func TestEnvExampleIsValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf(".env.example geçerli bir yapılandırma üretmeli: %v", err)
 	}
+	if cfg.Database.URL == "" || !cfg.Database.AutoMigrate {
+		t.Errorf("veritabanı ayarları eksik: %+v", cfg.Database)
+	}
 	if cfg.API.Port != 8410 || cfg.API.WebOrigins[0] != "http://localhost:3410" {
 		t.Errorf("beklenmeyen değerler: port=%d origins=%v", cfg.API.Port, cfg.API.WebOrigins)
+	}
+}
+
+func TestDatabaseConfigValidation(t *testing.T) {
+	const secret = "cok-gizli-parola"
+	cases := map[string]map[string]string{
+		"şema yanlış":     {"BAZ_DATABASE_URL": "mysql://u:" + secret + "@h:1/db"},
+		"veritabanı yok":  {"BAZ_DATABASE_URL": "postgres://u:" + secret + "@127.0.0.1:5442"},
+		"bozuk url":       {"BAZ_DATABASE_URL": "postgres://u:" + secret + "@%zz/db"},
+		"bağlantı sınırı": {"BAZ_DATABASE_MAX_CONNS": "0"},
+		"zaman aşımı":     {"BAZ_DATABASE_CONNECT_TIMEOUT": "0s"},
+	}
+	for name, env := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := Load(env)
+			if err == nil {
+				t.Fatal("hata bekleniyordu")
+			}
+			if strings.Contains(err.Error(), secret) {
+				t.Fatalf("hata mesajı parolayı içermemeli: %v", err)
+			}
+		})
+	}
+
+	cfg, err := Load(map[string]string{})
+	if err != nil {
+		t.Fatalf("varsayılanlar geçerli olmalı: %v", err)
+	}
+	if cfg.Database.MaxConns != 10 || cfg.Database.ConnectTimeout != 15*time.Second {
+		t.Errorf("beklenmeyen varsayılanlar: %+v", cfg.Database)
 	}
 }

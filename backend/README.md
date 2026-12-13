@@ -14,12 +14,18 @@ Repo kökünden:
 | `make api-build` | `backend/bin/baz-server` binary'sini sürüm bilgisiyle derler |
 | `make api-test` | `go test -race ./...` |
 | `make api-check` | gofmt kontrolü + `go vet` + golangci-lint + testler |
+| `make infra-up` / `infra-down` | PostgreSQL'i başlatır / durdurur (veri korunur) |
+| `make migrate` / `migrate-down` / `migrate-status` | Migration'ları uygular / sonuncuyu geri alır / listeler |
+| `make db-generate` | `queries/*.sql` → `internal/database/dbgen` (sqlc, Docker ile) |
+| `make db-check` | Üretilmiş kodun güncel olduğunu doğrular (`sqlc diff` + `vet`) |
+| `make test-integration` | PostgreSQL entegrasyon testleri. Her koşu geçici bir veritabanı oluşturur ve sonunda siler |
 
 Binary komutları:
 
 ```bash
 baz-server          # = baz-server api
-baz-server api      # HTTP API
+baz-server api      # HTTP API (açılışta DB bağlantısı + migration)
+baz-server migrate up|down|status
 baz-server version  # sürüm ve commit
 ```
 
@@ -35,16 +41,25 @@ Ortam değişkenleri ile yapılır (bkz. kökteki [.env.example](../.env.example
 | `BAZ_API_PORT` | `8410` | |
 | `BAZ_WEB_ORIGIN` | `http://localhost:3410` | CORS izinli origin'ler (virgülle ayrılır) |
 | `BAZ_API_SHUTDOWN_TIMEOUT` | `10s` | Kapanışta açık istekler için bekleme süresi |
+| `BAZ_DATABASE_URL` | yerel compose adresi | PostgreSQL bağlantı adresi. Loglarda ve hatalarda parola maskelenir |
+| `BAZ_DATABASE_MAX_CONNS` | `10` | Havuzdaki en fazla bağlantı (1–100) |
+| `BAZ_DATABASE_CONNECT_TIMEOUT` | `15s` | Açılışta PostgreSQL'in hazır olması için beklenecek süre |
+| `BAZ_DATABASE_AUTO_MIGRATE` | `true` | Açılışta bekleyen migration'ları uygular |
 
 Geçersiz yapılandırmada sunucu başlamaz ve tüm hataları tek seferde listeler.
 
 ## Yapı
 
 ```
-cmd/server/            # Giriş noktası (api, version)
+cmd/server/            # Giriş noktası (api, migrate, version)
+migrations/            # goose SQL migration'ları (binary'ye gömülü)
+queries/               # sqlc sorguları
+sqlc.yaml
 internal/
 ├── app/               # Router, middleware zinciri, HTTP sunucusu, graceful shutdown
 ├── config/            # Ortam değişkenleri + .env ayrıştırıcı + doğrulama
+├── database/          # pgxpool bağlantısı, goose migrator, entegrasyon testleri
+│   └── dbgen/         # sqlc üretimi — elle düzenlenmez
 ├── logging/           # slog (development: text, production: JSON)
 ├── middleware/        # RequestID, AccessLog, Recoverer, SecurityHeaders, CORS
 ├── modules/system/    # GET /api/v1/system/health
@@ -64,8 +79,12 @@ internal/
 Yanıt biçimi:
 
 ```json
-{ "data": { "status": "ok", "service": "baz-api", "version": "0.1.0", "checks": [] }, "meta": { "request_id": "..." } }
+{ "data": { "status": "ok", "service": "baz-api", "version": "0.1.0",
+            "checks": [{ "name": "postgres", "status": "ok", "critical": true, "latency_ms": 0.77 }] },
+  "meta": { "request_id": "..." } }
 ```
+
+PostgreSQL erişilemezse `status: "down"` ve HTTP `503` döner. Kontrolün `error` alanı yalnızca genel bir neden içerir; sürücü ayrıntıları loga yazılır.
 
 Hata biçimi:
 
