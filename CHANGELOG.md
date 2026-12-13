@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Eklendi
 
+- **Spike 01.08 — Design System:** koyu/açık tema token'ları (WCAG AA için ölçülmüş), yerel Geist ve JetBrains Mono yazı tipleri, Motion presetleri, hareketi azalt desteği, temel shadcn bileşenleri, `StatusBadge` / `EmptyState` / `ErrorState` / `Metric` bileşenleri, `/design` vitrin sayfası ve otomatik kontrast testi.
 - **Spike 01.07 — Shared Configuration & Contracts:** OpenAPI 3.1 sözleşmeleri (`contracts/openapi.yaml`, `contracts/engine.openapi.yaml`), oapi-codegen ile Go modelleri ve engine istemcisi, openapi-typescript + openapi-fetch ile tipli frontend istemcisi, Go ve Python yanıtlarının sözleşmeye göre doğrulanması, `contracts/env.schema.json` ile ortam değişkeni sözleşmesi, backend sağlık kontrolüne `engine`, `make contracts-generate` / `make contracts-check`.
 - **Spike 01.06 — Redis Integration:** Docker Compose ile Redis 8.4 (parola, AOF, `noeviction`, yalnızca loopback), paylaşılan go-redis istemcisi, Asynq kuyruğu ve worker (API içinde gömülü ya da `baz-server worker` ile ayrı), örnek `system:ping` görevi, Redis Pub/Sub olay veriyolu, `baz-server queue ping` tanı komutu, health'e `redis` ve `worker` kontrolleri (kritik değil → `degraded`).
 - **Spike 01.05 — PostgreSQL Integration:** Docker Compose ile PostgreSQL 18.7 (yalnızca loopback), `pgxpool` bağlantı havuzu ve açılışta yeniden deneme, gömülü goose migration'ları (`baz-server migrate up|down|status`, açılışta otomatik), ilk şema (`users`, `settings`, `system_events`, UUIDv7), sqlc ile tip güvenli sorgular, health'e kritik `postgres` kontrolü, API açılış/kapanış olay kaydı, `make infra-*`, `make migrate*`, `make db-*`, `make test-integration`.
@@ -17,6 +18,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Değişti
 
+- Açık tema renkleri AA kontrastı için koyulaştırıldı (ADR-020).
+- Yazı tipleri artık Google'dan indirilmiyor; build ağ erişimi olmadan çalışıyor (TD-003 kapandı).
 - En düşük Go sürümü 1.26 (ADR-018).
 - Hiçbir bileşenin okumadığı ortam değişkenleri `.env.example`'dan çıkarıldı (`x-baz-planned`); `NEXT_PUBLIC_BAZ_API_URL` `frontend/.env.example`'a taşındı.
 - Varsayılan portlar çakışmayan bir düzene taşındı: web 3410, API 8410, AI engine 8420, PostgreSQL 5442, Redis 6389 (ADR-012).

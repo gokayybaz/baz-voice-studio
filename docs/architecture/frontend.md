@@ -32,26 +32,36 @@ Her ekran dört durumu uygular: **loading** (skeleton), **empty**, **error** (T�
 
 ### Renk token'ları
 
-| Token | Dark (varsayılan) | Light |
-|-------|-------------------|-------|
-| `--background` | `#090B10` | `#FAFAFC` |
-| `--sidebar` | `#0D1017` | `#F3F4F8` |
-| `--surface` | `#121722` | `#FFFFFF` |
-| `--surface-elevated` | `#191F2B` | `#FFFFFF` (+ gölge) |
-| `--border` | `#252D3A` | `#E2E5EC` |
-| `--primary` | `#8B7CFF` | `#6D5DF5` |
-| `--secondary` | `#50C8B8` | `#2FA597` |
-| `--text-primary` | `#F4F5FA` | `#0E1118` |
-| `--text-secondary` | `#9299A8` | `#5B6272` |
-| `--success` | `#37C991` | `#1FA874` |
-| `--warning` | `#E9B65B` | `#C98F22` |
-| `--danger` | `#E66C78` | `#D2475A` |
+| Token | Dark (varsayılan) | Light | Kullanım |
+|-------|-------------------|-------|----------|
+| `--background` | `#090B10` | `#FAFAFC` | Sayfa zemini |
+| `--sidebar` | `#0D1017` | `#F3F4F8` | Kenar çubuğu |
+| `--card` (surface) | `#121722` | `#FFFFFF` | Kart |
+| `--popover` (surface-elevated) | `#191F2B` | `#FFFFFF` | Menü, dialog, ipucu |
+| `--border` | `#252D3A` | `#E2E5EC` | Dekoratif ayırıcı |
+| `--input` | `#636E83` | `#7D8597` | Form alanı sınırı (≥ 3:1) |
+| `--primary` | `#8B7CFF` | `#6453F4` | Birincil eylem, odak halkası |
+| `--highlight` | `#50C8B8` | `#237B71` | İkincil vurgu (teal) |
+| `--foreground` | `#F4F5FA` | `#0E1118` | Birincil metin |
+| `--muted-foreground` | `#9299A8` | `#5B6272` | İkincil metin |
+| `--success` | `#37C991` | `#177D56` | Başarılı |
+| `--warning` | `#E9B65B` | `#906718` | Uyarı |
+| `--destructive` | `#E66C78` | `#CB3247` | Tehlike |
 
-Light tema değerleri kontrast (WCAG AA, 4.5:1) için Spike 01.08'de ölçülerek kesinleştirilecek.
+Kurallar (`src/lib/design/contrast.test.ts` her çalıştırmada `globals.css`'ten okuyup doğrular):
+
+- Tüm metin renkleri tüm yüzeylerde **≥ 4.5:1** (WCAG AA).
+- Dolgulu renklerin üzerindeki metin (`*-foreground`) **≥ 4.5:1**. Koyu temada dolgular açık tonlu olduğundan üzerlerinde beyaz değil koyu metin (`#090B10`) kullanılır.
+- Form alanı sınırı ve odak halkası **≥ 3:1** (WCAG 1.4.11). `--border` dekoratiftir ve bu kurala tabi değildir.
+- Durum rozetleri dolgulu değil, çerçeve + renkli metindir; durum ayrıca simge ve metinle iletilir (WCAG 1.4.1).
+- Renkler hex olarak tutulur (testin ölçebilmesi için); `oklch()`/`rgb()` kullanımı testi kırar.
+
+Ölçümler ve açık tema ayarlamaları: ADR-020.
 
 ### Tipografi
 
-- **Geist Sans** (UI), **JetBrains Mono** (teknik değerler, model ID, hash, log).
+- **Geist Sans** (UI), **JetBrains Mono** (teknik değerler, model ID, hash, log). İkisi de npm paketlerinden **yerel dosya** olarak paketlenir (`geist`, `@fontsource-variable/jetbrains-mono`, OFL-1.1); build ve çalışma sırasında ağ erişimi gerekmez.
+- Ölçek sınıfları: `text-xs` 12 · `text-ui` 13 · `text-sm` 14 · `text-base` 16 · `text-xl` 20 · `text-2xl` 24 · `text-3xl` 32.
 - Ölçek: 12 / 13 / 14 (gövde) / 16 / 20 / 24 / 32. Başlıklar `font-weight 600`, `letter-spacing -0.01em`.
 - Tüm sayısal değerler `font-variant-numeric: tabular-nums`.
 
@@ -71,6 +81,14 @@ Light tema değerleri kontrast (WCAG AA, 4.5:1) için Spike 01.08'de ölçülere
 | Sayfa geçişi | 180 ms opacity + 4 px translate | |
 
 Yalnızca `transform` ve `opacity` animasyonu (60 FPS). `prefers-reduced-motion` → süreler 0, waveform animasyonları durağan.
+
+Uygulama: presetler `src/lib/design/motion.ts`'te (`transitions`, `pageVariants`, `modalVariants`, `listVariants`). `MotionProvider` (`reducedMotion="user"`) Motion animasyonlarını, `globals.css`'teki medya sorgusu CSS geçişlerini kapatır.
+
+### Bileşenler ve vitrin
+
+- shadcn: button, badge, card, dialog, input, label, progress, separator, skeleton, switch, tabs, tooltip, sonner.
+- Proje bileşenleri: `StatusBadge`, `EmptyState`, `ErrorState` (`components/feedback`), `Metric` (`components/data`). `Metric` değer yoksa sayı uydurmaz, "Ölçülemiyor" gösterir.
+- `/design` sayfası tüm token ve bileşenleri, tema geçişiyle gösterir (geliştirici sayfası; Spike 01.09'da gezinmede yer almaz).
 
 ## 4. Uygulama Düzeni
 

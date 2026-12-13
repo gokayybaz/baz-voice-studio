@@ -3,7 +3,7 @@
 **Son güncelleme:** 2026-12-13
 **Aktif faz:** Phase 01 — Foundation
 **Aktif spike:** —
-**Sıradaki spike:** 01.08 — Design System
+**Sıradaki spike:** 01.09 — Application Shell
 
 ## Phase 01 — Foundation
 
@@ -14,9 +14,9 @@
 | 01.03 | Go Backend Bootstrap | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `d7b210e` | go test -race 39/39 ✔ · vet ✔ · golangci-lint ✔ · canlı endpoint ✔ · graceful shutdown ✔ | 01.04 |
 | 01.04 | Python AI Engine Bootstrap | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `e532a36` | pytest 24/24 ✔ · ruff ✔ · mypy strict ✔ · canlı endpoint ✔ · M4 Pro: mps ✔ cuda ✘ | 01.05 |
 | 01.05 | PostgreSQL Integration | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `f4c7085` | Go testleri ✔ · DB entegrasyon 6/6 ✔ · up/down/up ✔ · sqlc diff ✔ · canlı health (DB var/yok) ✔ | 01.06 |
-| 01.06 | Redis Integration | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `697399c` | Go testleri ✔ · Redis entegrasyon 3/3 ✔ · uçtan uca ping ✔ · gömülü + ayrı worker ✔ · Redis kesintisi → degraded ✔ | 01.07 | Shared Configuration & Contracts | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | bu commit (`git log --grep "Spike 01.07"`) | Go/Python yanıtları sözleşmeye uyuyor ✔ · üretilen kod güncel ✔ · .env sözleşmesi ✔ · web 11/11 ✔ · canlı engine kontrolü ✔ | 01.08 |
-| 01.07 | Shared Configuration & Contracts | ⬜ Bekliyor | — | — | — | — | 01.08 |
-| 01.08 | Design System | ⬜ Bekliyor | — | — | — | — | 01.09 |
+| 01.06 | Redis Integration | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `697399c` | Go testleri ✔ · Redis entegrasyon 3/3 ✔ · uçtan uca ping ✔ · gömülü + ayrı worker ✔ · Redis kesintisi → degraded ✔ | 01.07 |
+| 01.07 | Shared Configuration & Contracts | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `d1d0067` | Go/Python yanıtları sözleşmeye uyuyor ✔ · üretilen kod güncel ✔ · .env sözleşmesi ✔ · web 11/11 ✔ · canlı engine kontrolü ✔ | 01.08 |
+| 01.08 | Design System | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | bu commit (`git log --grep "Spike 01.08"`) | kontrast AA 17/17 ✔ · web 47/47 ✔ · ağsız build ✔ · tarayıcı: koyu/açık, dialog, odak, 375 px ✔ | 01.09 |
 | 01.09 | Application Shell | ⬜ Bekliyor | — | — | — | — | 01.10 |
 | 01.10 | Health & System Monitoring | ⬜ Bekliyor | — | — | — | — | 01.11 |
 | 01.11 | Overview Dashboard Foundation | ⬜ Bekliyor | — | — | — | — | 01.12 |
@@ -26,7 +26,7 @@
 
 | Faz | Ad | Durum |
 |-----|----|-------|
-| 01 | Foundation | 🟦 Devam ediyor (7/12) |
+| 01 | Foundation | 🟦 Devam ediyor (8/12) |
 | 02 | Model Infrastructure | ⬜ |
 | 03 | Voice Cloning | ⬜ |
 | 04 | TTS Studio | ⬜ |
@@ -47,4 +47,3 @@ Web 3410 · API 8410 · AI engine 8420 · PostgreSQL 5442 · Redis 6389
 
 - Model lisansları ve Türkçe destek seviyeleri henüz doğrulanmadı (TD-002).
 - Phase 07'ye kadar API kimlik doğrulaması yok, yalnızca localhost (TD-001).
-- Yazı tipleri build sırasında Google'dan indiriliyor; 01.08'de yerel fontlara geçilecek (TD-003).

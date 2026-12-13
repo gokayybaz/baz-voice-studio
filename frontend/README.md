@@ -13,6 +13,7 @@ Mimari: [docs/architecture/frontend.md](../docs/architecture/frontend.md)
 | Stil      | Tailwind CSS 4.3 (`@tailwindcss/turbopack` loader), shadcn/ui (Radix tabanı), Lucide      |
 | Kalite    | ESLint 10 (next core-web-vitals + typescript + prettier), Prettier 3 + tailwind eklentisi |
 | Test      | Vitest 5, React Testing Library, jsdom                                                    |
+| Tasarım   | Geist + JetBrains Mono (yerel), Motion 15, next-themes, sonner                            |
 
 > Node.js ≥ 24.15 gereklidir (Vitest 5 ve jsdom 31 gereksinimi).
 
@@ -35,10 +36,17 @@ Repo kökünden: `make web-dev`, `make web-build`, `make web-check`. Bu dizinden
 
 ```
 src/
-├── app/              # Route'lar (ince kalır)
-├── components/ui/    # shadcn bileşenleri
+├── app/
+│   ├── design/       # /design — token ve bileşen vitrini (geliştirici sayfası)
+│   └── globals.css   # Design token'ları (koyu/açık)
+├── components/
+│   ├── ui/           # shadcn bileşenleri
+│   ├── feedback/     # StatusBadge, EmptyState, ErrorState
+│   ├── data/         # Metric
+│   └── providers/    # Tema ve hareket sağlayıcıları
 └── lib/
     ├── api/          # Tipli API istemcisi (openapi-fetch) + üretilmiş sözleşme tipleri
+    ├── design/       # Kontrast ölçümü ve Motion presetleri
     └── utils.ts
 ```
 
@@ -68,7 +76,17 @@ cp .env.example .env.local   # isteğe bağlı
 | ------------------------- | ------------------------------ | ------------------------------------------- |
 | `NEXT_PUBLIC_BAZ_API_URL` | `http://127.0.0.1:8410/api/v1` | Go API adresi; build sırasında koda gömülür |
 
+## Design system
+
+Kurallar: [docs/architecture/frontend.md §3](../docs/architecture/frontend.md). Kısaca:
+
+- Renkleri `globals.css`'te hex olarak değiştirin; `contrast.test.ts` her metin/zemin çiftini WCAG AA'ya göre ölçer.
+- Durum yalnızca renkle iletilmez: `StatusBadge` simge + metin kullanır.
+- Ölçülmemiş bir değeri göstermeyin: `Metric` değer yoksa "Ölçülemiyor" yazar.
+- Animasyonlar için `src/lib/design/motion.ts` presetlerini kullanın; yalnızca `transform` ve `opacity`.
+- Tüm bileşenleri görmek için: `pnpm dev` → http://localhost:3410/design
+
 ## Notlar
 
 - `AGENTS.md` dosyasını `next dev` yeniden oluşturur; değiştirmeyin.
-- shadcn bileşeni eklemek için: `pnpm dlx shadcn@latest add <bileşen>`
+- shadcn bileşeni eklemek için: `pnpm dlx shadcn@latest add <bileşen>`. Eklenen bileşende `text-white` gibi sabit renkler varsa token'a (`text-*-foreground`) çevirin.

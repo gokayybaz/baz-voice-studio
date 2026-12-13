@@ -125,3 +125,21 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - Token düz HTTP başlığında gittiği için loopback dışı adres yalnızca `BAZ_ENGINE_ALLOW_REMOTE=true` ile kabul edilir. Yönlendirmeler izlenmez. Token yoksa hiç istek gönderilmez.
   - Sağlık kontrolünde `engine` kritik değildir: engine kapalıysa API `degraded` (200) döner; veri ve arayüz çalışmaya devam eder.
 - **Sonuç:** Backend engine olmadan da başlar; AI özellikleri engine gelene kadar kullanılamaz.
+
+## ADR-020 — Design system: ölçülmüş renkler, yerel yazı tipleri, Motion
+
+- **Durum:** Kabul edildi (Spike 01.08)
+- **Bağlam:**
+  - Belgelenen açık tema renklerinin çoğu WCAG AA'yı geçmiyordu. Ölçümler: teal 2.90:1, başarılı 2.91:1, uyarı 2.71:1, tehlike 4.21:1, birincil 4.44:1 (açık zeminde, metin olarak).
+  - Koyu temada mor, kırmızı ve yeşil dolguların üzerindeki beyaz metin 3.3:1 ve altında kalıyordu.
+  - Yazı tipleri build sırasında Google'dan indiriliyordu; ağ yoksa build başarısız oluyordu (TD-003).
+  - JetBrains Mono'nun `latin` alt kümesinde ğ, Ş, İ yok; Türkçe için `latin-ext` de gerekiyor.
+- **Karar:**
+  - Açık tema renkleri, tonu korunarak ve yalnızca açıklık düşürülerek ≥ 4.6:1'e getirildi: birincil `#6453F4`, teal `#237B71`, başarılı `#177D56`, uyarı `#906718`, tehlike `#CB3247`.
+  - Koyu tema renkleri değişmedi (hepsi zaten ≥ 5:1); dolguların üzerindeki metin koyu (`#090B10`).
+  - Form alanı sınırı için ayrı `--input` token'ı (≥ 3:1); `--border` dekoratif kalır.
+  - Kontrast, `globals.css`'teki gerçek değerlerden otomatik test edilir. Renkler bu yüzden hex olarak tutulur.
+  - Yazı tipleri npm paketlerinden yerel dosya olarak paketlenir: `geist` (next/font/local) ve `@fontsource-variable/jetbrains-mono` (unicode-range ile alt kümeler). İkisi de OFL-1.1.
+  - Animasyon kütüphanesi `motion` (MIT). Presetler tek dosyada; `reducedMotion="user"` ve CSS medya sorgusu hareketi azalt tercihine uyar.
+  - Tema `next-themes` ile `<html class>` üzerinden; varsayılan koyu, sistem teması izlenmez (dark-first).
+- **Sonuç:** Açık tema renkleri belgedekinden biraz koyu. Bir rengi değiştiren, kontrast testini geçmek zorunda. Build artık ağ erişimi gerektirmiyor.

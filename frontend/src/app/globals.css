@@ -2,125 +2,235 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/*
+ * BAZ Voice Studio — design token'ları
+ *
+ * Kaynak: docs/architecture/frontend.md §3. Değerler hex olarak tutulur; kontrast
+ * oranları src/lib/design/contrast.test.ts tarafından bu dosyadan okunup WCAG AA'ya
+ * göre doğrulanır. Bir rengi değiştirdiğinizde test sonucu belirler.
+ *
+ * Varsayılan tema koyudur (<html class="dark">). Gradient ve glow yoktur; derinlik
+ * yüzey tonu farkıyla verilir.
+ */
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Yüzeyler */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
+  --color-surface: var(--card);
+  --color-surface-elevated: var(--popover);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Marka ve durum renkleri */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  /* Grafik serileri */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Kenar çubuğu */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Yazı tipleri: Geist (UI), JetBrains Mono (teknik değerler) — yerel dosyalar */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Radius: 6 kontrol · 10 kart · 14 modal */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1rem;
 }
 
+@theme {
+  /* Tipografi ölçeği: 12 / 13 / 14 (gövde) / 16 / 20 / 24 / 32 */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.5rem;
+
+  /* Hareket — src/lib/design/motion.ts ile aynı değerler */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration-panel: 200ms;
+  --duration-page: 180ms;
+}
+
+/* Açık tema — değerler WCAG AA için ölçülerek belirlendi (ADR-020) */
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+
+  --background: #fafafc;
+  --foreground: #0e1118;
+  --card: #ffffff;
+  --card-foreground: #0e1118;
+  --popover: #ffffff;
+  --popover-foreground: #0e1118;
+  --muted: #f3f4f8;
+  --muted-foreground: #5b6272;
+  --accent: #eceef4;
+  --accent-foreground: #0e1118;
+  --border: #e2e5ec;
+  --input: #7d8597;
+  --ring: #6453f4;
+
+  --primary: #6453f4;
+  --primary-foreground: #ffffff;
+  --secondary: #eceef4;
+  --secondary-foreground: #0e1118;
+  --highlight: #237b71;
+  --highlight-foreground: #ffffff;
+  --success: #177d56;
+  --success-foreground: #ffffff;
+  --warning: #906718;
+  --warning-foreground: #ffffff;
+  --destructive: #cb3247;
+  --destructive-foreground: #ffffff;
+
+  --chart-1: #6453f4;
+  --chart-2: #237b71;
+  --chart-3: #177d56;
+  --chart-4: #906718;
+  --chart-5: #cb3247;
+
+  --sidebar: #f3f4f8;
+  --sidebar-foreground: #0e1118;
+  --sidebar-primary: #6453f4;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6e8ef;
+  --sidebar-accent-foreground: #0e1118;
+  --sidebar-border: #e2e5ec;
+  --sidebar-ring: #6453f4;
 }
 
+/* Koyu tema (varsayılan) */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #090b10;
+  --foreground: #f4f5fa;
+  --card: #121722;
+  --card-foreground: #f4f5fa;
+  --popover: #191f2b;
+  --popover-foreground: #f4f5fa;
+  --muted: #191f2b;
+  --muted-foreground: #9299a8;
+  --accent: #191f2b;
+  --accent-foreground: #f4f5fa;
+  --border: #252d3a;
+  --input: #636e83;
+  --ring: #8b7cff;
+
+  /* Dolgulu renkler üzerinde beyaz metin AA'yı geçmez (mor üzerinde 3.3:1): koyu metin */
+  --primary: #8b7cff;
+  --primary-foreground: #090b10;
+  --secondary: #191f2b;
+  --secondary-foreground: #f4f5fa;
+  --highlight: #50c8b8;
+  --highlight-foreground: #090b10;
+  --success: #37c991;
+  --success-foreground: #090b10;
+  --warning: #e9b65b;
+  --warning-foreground: #090b10;
+  --destructive: #e66c78;
+  --destructive-foreground: #090b10;
+
+  --chart-1: #8b7cff;
+  --chart-2: #50c8b8;
+  --chart-3: #37c991;
+  --chart-4: #e9b65b;
+  --chart-5: #e66c78;
+
+  --sidebar: #0d1017;
+  --sidebar-foreground: #f4f5fa;
+  --sidebar-primary: #8b7cff;
+  --sidebar-primary-foreground: #090b10;
+  --sidebar-accent: #191f2b;
+  --sidebar-accent-foreground: #f4f5fa;
+  --sidebar-border: #252d3a;
+  --sidebar-ring: #8b7cff;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-sm text-foreground;
+    /* Sayısal değerler hizalı kalsın: metriklerde, tablolarda, sürelerde */
+    font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-semibold tracking-[-0.01em];
+  }
+  code,
+  kbd,
+  samp,
+  pre {
+    @apply font-mono;
+  }
+}
+
+/* Hareketi azalt tercihi: tüm geçiş ve animasyonlar anlık olur */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
