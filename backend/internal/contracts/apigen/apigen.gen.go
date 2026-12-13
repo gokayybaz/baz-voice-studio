@@ -5,7 +5,33 @@ package apigen
 
 import (
 	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for ActivityLevel.
+const (
+	ActivityDebug ActivityLevel = "DEBUG"
+	ActivityError ActivityLevel = "ERROR"
+	ActivityInfo  ActivityLevel = "INFO"
+	ActivityWarn  ActivityLevel = "WARN"
+)
+
+// Valid indicates whether the value is a known member of the ActivityLevel enum.
+func (e ActivityLevel) Valid() bool {
+	switch e {
+	case ActivityDebug:
+		return true
+	case ActivityError:
+		return true
+	case ActivityInfo:
+		return true
+	case ActivityWarn:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for CheckResultError.
 const (
@@ -146,6 +172,30 @@ func (e MemoryPressure) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// ActivityEvent defines model for ActivityEvent.
+type ActivityEvent struct {
+	// Code Makine tarafından okunur olay kodu (ör. `api.started`); arayüz çeviriyi buna göre seçer
+	Code      string             `json:"code"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Level     ActivityLevel      `json:"level"`
+
+	// Message Olay kaydedilirken yazılan Türkçe açıklama
+	Message string `json:"message"`
+
+	// Source Olayı üreten bileşen (ör. `api`)
+	Source string `json:"source"`
+}
+
+// ActivityLevel defines model for ActivityLevel.
+type ActivityLevel string
+
+// ActivityResponse defines model for ActivityResponse.
+type ActivityResponse struct {
+	Data []ActivityEvent `json:"data"`
+	Meta Meta            `json:"meta"`
 }
 
 // CheckResult defines model for CheckResult.
@@ -369,3 +419,9 @@ type UnavailableMetric struct {
 
 // Error defines model for Error.
 type Error = ErrorResponse
+
+// ListSystemActivityParams defines parameters for ListSystemActivity.
+type ListSystemActivityParams struct {
+	// Limit Döndürülecek olay sayısı (1–50).
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}

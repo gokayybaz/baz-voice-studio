@@ -176,3 +176,16 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - **Engine durumu `/system/engine`:** Engine kapalı ya da yapılandırılmamışken de 200 döner; `status` (`ok`, `unreachable`, `unauthorized`, `not_configured`) nedeni söyler. Ham hata metni yanıta konmaz.
   - **Frontend:** Sunucu durumu TanStack Query'de. Uygulama başına tek `EventSource`; `system.resources` olayları sorgu önbelleğine yazılır. Akış koparsa 10 sn'lik yoklama devreye girer. API'ye ulaşılamıyorsa önbellekteki eski değerler gösterilmez.
 - **Sonuç:** Gösterilen her sayı bu makinede ölçülmüş bir değer. Ölçüm nedenleri backend'de Türkçe üretiliyor; İngilizce arayüzde de Türkçe görünüyor (TD-006).
+
+## ADR-023 — Genel Bakış: yalnızca var olan veri, hedefler sayfa kaydından
+
+- **Durum:** Kabul edildi (Spike 01.11)
+- **Bağlam:**
+  - Spike planı "gerçek 0 / boş durum" gösteren istatistik kartları istiyor. Ancak ses profili, üretim ve model tabloları henüz yok (Phase 02–04).
+  - Hızlı işlemler yalnızca çalışan sayfalara gitmeli; sayfalar fazlar ilerledikçe çalışır hale gelecek.
+- **Karar:**
+  - **Sayı yok:** Var olmayan bir tablo için "0" yazmak ölçülmemiş bir değerdir. Kütüphane kartları sayı göstermez; özelliğin hangi fazda geleceğini söyler. Faz numarası sayfa kaydından (`nav.ts`) gelir. Sayaçlar, tablolar oluştuğunda gerçek sorgularla eklenecek.
+  - **Kalıcı etkinlik:** 01.05'ten beri kaydedilen `system_events`, `GET /system/activity` ile okunur (1–50, varsayılan 10; `payload` dışarı verilmez). Arayüz olay koduna göre çevirir, bilinmeyen kodda kayıttaki metni gösterir.
+  - **Hızlı işlemler:** `isPageReady(key)` = fazı `ACTIVE_PHASE`'e gelmiş ve bekleyen spike'ı olmayan sayfa. Hızlı işlemler bu kayıttan türetilir; elle liste tutulmaz. Bir sayfa tamamlanıp kayıttan spike'ı kaldırıldığında kendiliğinden görünür.
+  - Durum ve kaynak kartları Donanım İzleme ile aynı sorguları ve SSE akışını kullanır. API'ye ulaşılamıyorsa eski değer gösterilmez (ADR-022).
+- **Sonuç:** Panodaki her değer ölçülmüş ya da kaydedilmiş. Phase 01 sonunda hızlı işlemlerde yalnızca Donanım İzleme var.

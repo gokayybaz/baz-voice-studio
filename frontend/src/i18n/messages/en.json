@@ -37,15 +37,58 @@
     "note": "There is no working feature on this screen yet. Nothing unfinished is presented as finished."
   },
   "overview": {
-    "phaseBadge": "Phase 01 · Foundation — in development",
-    "principlesHeading": "Core principles",
-    "localTitle": "Local First",
-    "localDescription": "Every model runs on your own computer, with MPS and MLX support for Apple Silicon.",
-    "privacyTitle": "Privacy First",
-    "privacyDescription": "Your recordings and voice profiles never leave your device. Cloud is off by default.",
-    "modularTitle": "Modular AI",
-    "modularDescription": "Each model sits behind its own adapter. One model failing does not stop the platform.",
-    "dashboardNote": "The overview dashboard (system status, recent jobs, active model) arrives in Spike 01.11."
+    "tagline": "Your Voice. Your Studio. Your AI.",
+    "phaseBadge": "Phase 01 · Foundation",
+    "status": {
+      "title": "System",
+      "engine": "AI Engine",
+      "device": "Device: {device}",
+      "noDevice": "No device information",
+      "details": "Details"
+    },
+    "resources": {
+      "title": "Resources",
+      "description": "Values measured on this machine right now.",
+      "open": "Open Hardware Monitor",
+      "cpu": "CPU",
+      "memory": "Memory",
+      "disk": "Disk",
+      "gpu": "GPU"
+    },
+    "library": {
+      "title": "Library",
+      "description": "These features arrive in later phases; there is no data to show yet.",
+      "comingIn": "Coming in Phase {phase}",
+      "items": {
+        "voices": "Voice profiles",
+        "generations": "Generations",
+        "models": "Installed models"
+      }
+    },
+    "activity": {
+      "title": "Recent activity",
+      "description": "Persistent system event log.",
+      "empty": "No events recorded yet.",
+      "emptyHint": "An event is written here every time the API starts or stops.",
+      "error": "Could not read the activity log",
+      "codes": {
+        "api": {
+          "started": "API started",
+          "stopped": "API stopped"
+        }
+      },
+      "levels": {
+        "DEBUG": "Debug",
+        "INFO": "Info",
+        "WARN": "Warning",
+        "ERROR": "Error"
+      }
+    },
+    "quickActions": {
+      "title": "Quick actions",
+      "description": "Only pages that work today.",
+      "open": "Open {page}"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -55,7 +98,7 @@
   "pages": {
     "overview": {
       "title": "Overview",
-      "description": "System status, recent jobs and the active model."
+      "description": "System status, resources and recent activity."
     },
     "projects": {
       "title": "Projects",

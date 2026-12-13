@@ -23,6 +23,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: 
 
 const { SidebarNav } = await import("./sidebar-nav");
 const { PagePlaceholder } = await import("./page-placeholder");
+const { pages } = await import("./nav");
 const { Topbar } = await import("./topbar");
 const { InspectorPanel, InspectorSlot } = await import("./inspector");
 const { TooltipProvider } = await import("@/components/ui/tooltip");
@@ -92,8 +93,17 @@ describe("PagePlaceholder", () => {
   });
 
   it("spike'a bağlı sayfada spike numarasını gösterir", () => {
-    renderWithIntl(<PagePlaceholder page="overview" />);
-    expect(screen.getByText("Bu sayfa Spike 01.11 kapsamında geliştirilecek")).toBeInTheDocument();
+    // Şu an spike'a bağlı sayfa yok; kayıt geçici olarak değiştirilir.
+    const original = pages.jobs;
+    pages.jobs = { phase: 2, spike: "02.04" };
+    try {
+      renderWithIntl(<PagePlaceholder page="jobs" />);
+      expect(
+        screen.getByText("Bu sayfa Spike 02.04 kapsamında geliştirilecek"),
+      ).toBeInTheDocument();
+    } finally {
+      pages.jobs = original;
+    }
   });
 });
 

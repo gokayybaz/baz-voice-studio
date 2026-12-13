@@ -27,6 +27,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Son sistem olayları (kalıcı kayıt)
+         * @description PostgreSQL'deki `system_events` tablosundan en yeni olaylar, yeniden eskiye.
+         *     `payload` yanıta konmaz. Veritabanına ulaşılamazsa 503 döner.
+         */
+        get: operations["listSystemActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/resources": {
         parameters: {
             query?: never;
@@ -244,6 +265,25 @@ export interface components {
             gpu: components["schemas"]["GpuStats"];
             unavailable: components["schemas"]["UnavailableMetric"][];
         };
+        /** @enum {string} */
+        ActivityLevel: "DEBUG" | "INFO" | "WARN" | "ERROR";
+        ActivityEvent: {
+            /** Format: uuid */
+            id: string;
+            level: components["schemas"]["ActivityLevel"];
+            /** @description Olayı üreten bileşen (ör. `api`) */
+            source: string;
+            /** @description Makine tarafından okunur olay kodu (ör. `api.started`); arayüz çeviriyi buna göre seçer */
+            code: string;
+            /** @description Olay kaydedilirken yazılan Türkçe açıklama */
+            message: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ActivityResponse: {
+            data: components["schemas"]["ActivityEvent"][];
+            meta: components["schemas"]["Meta"];
+        };
         ResourcesResponse: {
             data: components["schemas"]["Resources"];
             meta: components["schemas"]["Meta"];
@@ -349,6 +389,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSystemActivity: {
+        parameters: {
+            query?: {
+                /** @description Döndürülecek olay sayısı (1–50). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Olaylar */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"];
                 };
             };
             default: components["responses"]["Error"];

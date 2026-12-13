@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import en from "@/i18n/messages/en.json";
 import tr from "@/i18n/messages/tr.json";
 
-import { findActiveItem, navItems, pages } from "./nav";
+import { findActiveItem, navItems, pages, isPageReady } from "./nav";
 
 describe("findActiveItem", () => {
   it.each([
@@ -53,5 +53,14 @@ describe("sayfa kaydı", () => {
       expect(phase, key).toBeGreaterThanOrEqual(1);
       expect(phase, key).toBeLessThanOrEqual(7);
     }
+  });
+});
+
+describe("isPageReady", () => {
+  it("yalnızca fazı gelmiş ve bekleyen spike'ı olmayan sayfalar hazırdır", () => {
+    expect(isPageReady("overview")).toBe(true);
+    expect(isPageReady("hardware")).toBe(true);
+    expect(isPageReady("voices")).toBe(false);
+    expect(isPageReady("settings")).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ Durumlar: ⬜ Bekliyor · 🟦 Devam ediyor · ✅ Tamamlandı · ⛔ Bloke
 | 01.08 | Design System | Token'lar (dark/light), Geist + JetBrains Mono (yerel font dosyaları, TD-003), temel shadcn bileşenleri, Motion presetleri, reduced-motion | Kontrast ölçümü, bileşen testleri | 01.02 | ✅ |
 | 01.09 | Application Shell | Sidebar (gruplar, daralma, drawer), Topbar, Inspector, tema değiştirici, next-intl (tr/en), tüm route'lar + "Geliştirme aşamasında" ekranları | Responsive + a11y kontrolü, Playwright navigasyon testi | 01.08 | ✅ |
 | 01.10 | Health & System Monitoring | gopsutil + macOS memory pressure, `/system/resources`, `/events` SSE, engine durumu, Donanım İzleme sayfası, sidebar durum alanı | Gerçek değerler; ölçülemeyen değer gösterilmez | 01.06, 01.07, 01.09 | ✅ |
-| 01.11 | Overview Dashboard Foundation | Dashboard düzeni, istatistik kartları (gerçek 0/boş durum), sistem kaynakları widget'ı, hızlı işlemler (yalnızca çalışan hedeflere) | Sahte veri yok, tüm durumlar uygulanmış | 01.09, 01.10 | ⬜ |
+| 01.11 | Overview Dashboard Foundation | Dashboard düzeni, istatistik kartları (gerçek 0/boş durum), sistem kaynakları widget'ı, hızlı işlemler (yalnızca çalışan hedeflere) | Sahte veri yok, tüm durumlar uygulanmış | 01.09, 01.10 | ✅ |
 | 01.12 | Phase 01 Closure | GitHub Actions CI (lint/test/build üç servis), Playwright smoke, faz raporu | CI yeşil, rapor | 01.11 | ⬜ |
 
 ## Phase 02 — Model Infrastructure (taslak)

@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Eklendi
 
+- **Spike 01.11 — Overview Dashboard Foundation:** Genel Bakış panosu (sistem ve servis durumu, engine cihazı, canlı kaynaklar, son etkinlik, hızlı işlemler, kütüphane), kalıcı sistem olay kaydı için `GET /api/v1/system/activity`, sayfa kaydından türetilen hızlı işlemler (`isPageReady`).
 - **Spike 01.10 — Health & System Monitoring:** gopsutil ile gerçek CPU, bellek, takas, disk ölçümü ve macOS bellek baskısı (`GET /api/v1/system/resources`), AI engine durumu ve cihazları (`GET /api/v1/system/engine`), `GET /api/v1/events` SSE akışı (canlı ölçüm + olay veriyolu), ölçülemeyen değerler için `null` + neden politikası, TanStack Query, Donanım İzleme sayfası, kenar çubuğu sistem durumu alanı.
 - **Spike 01.09 — Application Shell:** gruplu ve daraltılabilir kenar çubuğu (mobilde çekmece), üst çubuk (konum, dil, tema), sağ panel altyapısı, next-intl ile Türkçe/İngilizce (`/en` önekli), sayfa haritasındaki tüm adresler ve "Geliştirme aşamasında — Phase NN" ekranları, yerelleştirilmiş 404, "İçeriğe geç" bağlantısı, Playwright uçtan uca testleri (gezinme, dil, tema, klavye, axe WCAG 2.2 AA, mobil, konsol hatası), `make web-e2e`.
 - **Spike 01.08 — Design System:** koyu/açık tema token'ları (WCAG AA için ölçülmüş), yerel Geist ve JetBrains Mono yazı tipleri, Motion presetleri, hareketi azalt desteği, temel shadcn bileşenleri, `StatusBadge` / `EmptyState` / `ErrorState` / `Metric` bileşenleri, `/design` vitrin sayfası ve otomatik kontrast testi.

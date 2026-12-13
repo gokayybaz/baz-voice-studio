@@ -81,6 +81,25 @@ export const sampleEngine: Schemas["EngineStatus"] = {
   },
 };
 
+export const sampleActivity: Schemas["ActivityEvent"][] = [
+  {
+    id: "01a27121-0000-7000-8000-000000000002",
+    level: "INFO",
+    source: "api",
+    code: "api.started",
+    message: "API başlatıldı.",
+    created_at: "2026-12-13T11:59:00Z",
+  },
+  {
+    id: "01a27121-0000-7000-8000-000000000001",
+    level: "INFO",
+    source: "api",
+    code: "api.stopped",
+    message: "API kapatıldı.",
+    created_at: "2026-12-13T11:58:00Z",
+  },
+];
+
 const cors = { "Access-Control-Allow-Origin": "*" };
 const json = (data: unknown) => ({
   status: 200,
@@ -100,6 +119,8 @@ export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
         return route.fulfill(json(sampleResources));
       case "/system/engine":
         return route.fulfill(json(sampleEngine));
+      case "/system/activity":
+        return route.fulfill(json(sampleActivity));
       case "/events": {
         const event: Schemas["StreamEvent"] = {
           id: "e2e-1",

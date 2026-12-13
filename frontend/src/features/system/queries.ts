@@ -2,12 +2,18 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { fetchEngineStatus, fetchSystemHealth, fetchSystemResources } from "@/lib/api/client";
+import {
+  fetchEngineStatus,
+  fetchSystemActivity,
+  fetchSystemHealth,
+  fetchSystemResources,
+} from "@/lib/api/client";
 
 export const systemKeys = {
   health: ["system", "health"] as const,
   resources: ["system", "resources"] as const,
   engine: ["system", "engine"] as const,
+  activity: (limit: number) => ["system", "activity", limit] as const,
 };
 
 /** Servis durumu: 10 sn'de bir yenilenir. */
@@ -37,5 +43,14 @@ export function useEngineStatus() {
     queryKey: systemKeys.engine,
     queryFn: () => fetchEngineStatus(),
     refetchInterval: 15_000,
+  });
+}
+
+/** Son sistem olayları: 30 sn'de bir. */
+export function useSystemActivity(limit = 8) {
+  return useQuery({
+    queryKey: systemKeys.activity(limit),
+    queryFn: () => fetchSystemActivity(limit),
+    refetchInterval: 30_000,
   });
 }

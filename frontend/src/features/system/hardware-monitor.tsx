@@ -33,11 +33,11 @@ import { useStreamState } from "./event-stream";
 import { useEngineStatus, useSystemHealth, useSystemResources } from "./queries";
 
 /** Ölçülemeyen bir alanın nedeni (Resources.unavailable). */
-function reasonFor(resources: Resources, metric: string): string | undefined {
+export function reasonFor(resources: Resources, metric: string): string | undefined {
   return resources.unavailable.find((u) => u.metric === metric)?.reason;
 }
 
-function Section({
+export function Section({
   icon: Icon,
   title,
   description,
@@ -68,7 +68,7 @@ function Section({
 }
 
 /** Ölçülmüş bir yüzde: değer + çubuk. Değer yoksa sayı uydurulmaz. */
-function Gauge({
+export function Gauge({
   label,
   value,
   reason,
@@ -332,7 +332,7 @@ function ResourceCards({ resources }: { resources: Resources }) {
   );
 }
 
-function LiveIndicator({ measuredAt }: { measuredAt?: string }) {
+export function LiveIndicator({ measuredAt }: { measuredAt?: string }) {
   const t = useTranslations("system");
   const format = useFormatter();
   const state = useStreamState();
@@ -360,7 +360,7 @@ function LiveIndicator({ measuredAt }: { measuredAt?: string }) {
   );
 }
 
-function CardSkeleton() {
+export function CardSkeleton() {
   return (
     <Card>
       <CardContent className="space-y-3">

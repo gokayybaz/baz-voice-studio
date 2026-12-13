@@ -39,6 +39,9 @@ type Deps struct {
 	// Resources feeds /system/resources and the SSE stream (*sysmon.Sampler).
 	// Without it neither route is mounted.
 	Resources system.ResourceFeed
+	// Activity lists the persistent system event log for /system/activity
+	// (*dbgen.Queries). Without it the route is not mounted.
+	Activity system.ActivityLister
 	// Events forwards bus events to the SSE stream (*events.Bus). Optional.
 	Events system.EventSubscriber
 }
@@ -113,7 +116,7 @@ func (a *App) router(health *system.Service) http.Handler {
 	})
 
 	r.Route("/api/v1", func(r chi.Router) {
-		r.Route("/system", system.NewHandler(health, a.deps.Resources, a.deps.EngineInfo, a.logger).Routes)
+		r.Route("/system", system.NewHandler(health, a.deps.Resources, a.deps.EngineInfo, a.logger).WithActivity(a.deps.Activity).Routes)
 		if a.deps.Resources != nil {
 			r.Method(http.MethodGet, "/events",
 				system.NewStream(a.deps.Resources, a.deps.Events, a.logger, a.shuttingDown))

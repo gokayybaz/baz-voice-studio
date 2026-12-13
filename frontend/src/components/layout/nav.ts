@@ -54,9 +54,18 @@ export interface PageInfo {
   spike?: string;
 }
 
+/** Geliştirilmekte olan faz. Fazı bundan büyük olan sayfalar yer tutucudur. */
+export const ACTIVE_PHASE = 1;
+
+/** Sayfa çalışıyor mu: fazı gelmiş ve bekleyen spike'ı yok. */
+export function isPageReady(key: PageKey): boolean {
+  const { phase, spike } = pages[key];
+  return phase <= ACTIVE_PHASE && !spike;
+}
+
 /** Tüm sayfalar ve hangi fazda geliştirilecekleri — tek doğruluk kaynağı. */
 export const pages: Record<PageKey, PageInfo> = {
-  overview: { phase: 1, spike: "01.11" },
+  overview: { phase: 1 },
   projects: { phase: 4 },
   projectDetail: { phase: 4 },
   history: { phase: 4 },

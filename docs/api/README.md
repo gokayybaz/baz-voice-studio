@@ -9,6 +9,7 @@ Uzun işlemler `202 Accepted` + `{ "data": { "job_id": "..." } }` döner; ilerle
 | Metot | Yol | Açıklama | Faz |
 |-------|-----|----------|-----|
 | GET | `/system/health` | Backend, DB, Redis, AI engine durumu | 01 ✅ |
+| GET | `/system/activity?limit=` | Kalıcı sistem olay kaydı, yeniden eskiye (1–50, varsayılan 10; `payload` dışarıda). DB yoksa 503 (ADR-023) | 01 ✅ |
 | GET | `/system/resources` | CPU, RAM, bellek baskısı, disk, GPU. Ölçülemeyen alan `null` + `unavailable[].reason`; ilk ölçümden önce 503 (ADR-022) | 01 ✅ |
 | GET | `/system/engine` | AI engine durumu, tercih edilen cihaz, backend'ler, donanım. Engine kapalıyken de 200 (`status` nedeni söyler) | 01 ✅ |
 | GET | `/system/workers` | Worker ve engine runtime süreçleri | 02 |

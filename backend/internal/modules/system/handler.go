@@ -16,6 +16,7 @@ type Handler struct {
 	service   *Service
 	resources ResourceFeed   // optional: /resources is not mounted without it
 	engine    EngineReporter // optional: reported as not_configured
+	activity  ActivityLister // optional: /activity is not mounted without it
 	logger    *slog.Logger
 }
 
@@ -28,6 +29,9 @@ func NewHandler(service *Service, resources ResourceFeed, engine EngineReporter,
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/health", h.health)
 	r.Get("/engine", h.engineStatus)
+	if h.activity != nil {
+		r.Get("/activity", h.listActivity)
+	}
 	if h.resources != nil {
 		r.Get("/resources", h.resourcesSnapshot)
 	}

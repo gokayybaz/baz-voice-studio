@@ -16,6 +16,7 @@ export type Resources = components["schemas"]["Resources"];
 export type MemoryPressure = components["schemas"]["MemoryPressure"];
 export type EngineStatus = components["schemas"]["EngineStatus"];
 export type StreamEvent = components["schemas"]["StreamEvent"];
+export type ActivityEvent = components["schemas"]["ActivityEvent"];
 
 /** Varsayılan API adresi; `NEXT_PUBLIC_BAZ_API_URL` ile değiştirilir (frontend/.env.local). */
 export const DEFAULT_API_URL = "http://127.0.0.1:8410/api/v1";
@@ -123,4 +124,12 @@ export function fetchEngineStatus(client: ApiClient = createApiClient()): Promis
 /** Canlı olay akışının adresi (Server-Sent Events). */
 export function eventsUrl(): string {
   return `${apiBaseUrl()}/events`;
+}
+
+/** Kalıcı sistem olay kaydı, yeniden eskiye (1–50). */
+export function fetchSystemActivity(
+  limit = 10,
+  client: ApiClient = createApiClient(),
+): Promise<ActivityEvent[]> {
+  return unwrap(() => client.GET("/system/activity", { params: { query: { limit } } }));
 }

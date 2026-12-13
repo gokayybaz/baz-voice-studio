@@ -51,6 +51,36 @@ paths:
                 $ref: "#/components/schemas/HealthResponse"
         default:
           $ref: "#/components/responses/Error"
+  /system/activity:
+    get:
+      operationId: listSystemActivity
+      tags: [system]
+      summary: Son sistem olayları (kalıcı kayıt)
+      description: |
+        PostgreSQL'deki `system_events` tablosundan en yeni olaylar, yeniden eskiye.
+        `payload` yanıta konmaz. Veritabanına ulaşılamazsa 503 döner.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Döndürülecek olay sayısı (1–50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: Olaylar
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityResponse"
+        default:
+          $ref: "#/components/responses/Error"
   /system/resources:
     get:
       operationId: getSystemResources
@@ -381,6 +411,44 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/UnavailableMetric"
+    ActivityLevel:
+      type: string
+      enum: [DEBUG, INFO, WARN, ERROR]
+      x-enum-varnames: [ActivityDebug, ActivityInfo, ActivityWarn, ActivityError]
+    ActivityEvent:
+      type: object
+      additionalProperties: false
+      required: [id, level, source, code, message, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        level:
+          $ref: "#/components/schemas/ActivityLevel"
+        source:
+          type: string
+          description: Olayı üreten bileşen (ör. `api`)
+        code:
+          type: string
+          description: Makine tarafından okunur olay kodu (ör. `api.started`); arayüz çeviriyi buna göre seçer
+          pattern: "^[a-z][a-z0-9_.]{0,99}$"
+        message:
+          type: string
+          description: Olay kaydedilirken yazılan Türkçe açıklama
+        created_at:
+          type: string
+          format: date-time
+    ActivityResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityEvent"
+        meta:
+          $ref: "#/components/schemas/Meta"
     ResourcesResponse:
       type: object
       additionalProperties: false

@@ -124,6 +124,12 @@ Uygulama (Spike 01.09, `src/components/layout/`):
 - Veri bağımlı arayüz bileşen bağlandıktan sonra çizilir (`useMounted`). Sayfa içeriği kabuktan sonra hidrasyona girdiği için önbellek o arada dolmuş olabilir; sunucu HTML'i ile uyuşmazlık böyle önlenir.
 - Biçimlendirme: bellek ikili tabanla (24,0 GB), disk ondalık tabanla (494 GB), sayılar arayüz diline göre.
 
+### Genel Bakış panosu (Spike 01.11, ADR-023)
+
+- `src/features/overview/dashboard.tsx`: Sistem (API, engine + cihaz, servis kontrolleri), Kaynaklar (CPU, bellek, disk, GPU; canlı), Son etkinlik (`/system/activity`), Hızlı işlemler, Kütüphane.
+- Kütüphane kartları sayı göstermez; ilgili fazı söyler. Hızlı işlemler `isPageReady` ile sayfa kaydından türetilir.
+- Göreli zamanlar ("2 dakika önce") 30 sn'de bir ilerler.
+
 ### Dil ve adresler (ADR-021)
 
 - `tr` varsayılan ve öneksiz (`/models/explore`), `en` önekli (`/en/models/explore`).

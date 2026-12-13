@@ -37,15 +37,58 @@
     "note": "Bu ekranda henüz çalışan bir özellik yok. Hazır olmayan bir şey hazırmış gibi gösterilmez."
   },
   "overview": {
-    "phaseBadge": "Phase 01 · Foundation — geliştirme aşamasında",
-    "principlesHeading": "Temel ilkeler",
-    "localTitle": "Local First",
-    "localDescription": "Tüm modeller kendi bilgisayarınızda çalışır. Apple Silicon için MPS ve MLX desteği.",
-    "privacyTitle": "Privacy First",
-    "privacyDescription": "Ses kayıtlarınız ve ses profilleriniz cihazınızdan çıkmaz. Cloud varsayılan olarak kapalı.",
-    "modularTitle": "Modular AI",
-    "modularDescription": "Her model bağımsız bir adapter arkasında. Bir modelin sorunu platformu durdurmaz.",
-    "dashboardNote": "Genel bakış panosu (sistem durumu, son işler, aktif model) Spike 01.11'de eklenecek."
+    "tagline": "Your Voice. Your Studio. Your AI.",
+    "phaseBadge": "Phase 01 · Foundation",
+    "status": {
+      "title": "Sistem",
+      "engine": "AI Engine",
+      "device": "Cihaz: {device}",
+      "noDevice": "Cihaz bilgisi yok",
+      "details": "Ayrıntılar"
+    },
+    "resources": {
+      "title": "Kaynaklar",
+      "description": "Bu makinede şu an ölçülen değerler.",
+      "open": "Donanım İzleme'yi aç",
+      "cpu": "İşlemci",
+      "memory": "Bellek",
+      "disk": "Disk",
+      "gpu": "GPU"
+    },
+    "library": {
+      "title": "Kütüphane",
+      "description": "Bu özellikler ilgili fazlarda gelecek; şimdilik gösterilecek veri yok.",
+      "comingIn": "Phase {phase} ile gelecek",
+      "items": {
+        "voices": "Ses profilleri",
+        "generations": "Üretimler",
+        "models": "Kurulu modeller"
+      }
+    },
+    "activity": {
+      "title": "Son etkinlik",
+      "description": "Kalıcı sistem olay kaydı.",
+      "empty": "Henüz kayıtlı olay yok.",
+      "emptyHint": "API her başlatıldığında ve kapatıldığında buraya bir olay yazılır.",
+      "error": "Etkinlik kaydı okunamadı",
+      "codes": {
+        "api": {
+          "started": "API başlatıldı",
+          "stopped": "API kapatıldı"
+        }
+      },
+      "levels": {
+        "DEBUG": "Ayıklama",
+        "INFO": "Bilgi",
+        "WARN": "Uyarı",
+        "ERROR": "Hata"
+      }
+    },
+    "quickActions": {
+      "title": "Hızlı işlemler",
+      "description": "Yalnızca şu an çalışan sayfalar.",
+      "open": "{page} sayfasını aç"
+    }
   },
   "notFound": {
     "title": "Sayfa bulunamadı",
@@ -55,7 +98,7 @@
   "pages": {
     "overview": {
       "title": "Genel Bakış",
-      "description": "Sistem durumu, son işler ve aktif model."
+      "description": "Sistem durumu, kaynaklar ve son etkinlik."
     },
     "projects": {
       "title": "Projeler",
