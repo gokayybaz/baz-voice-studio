@@ -32,8 +32,9 @@ Ses kayıtlarınız ve ses profilleriniz bilgisayarınızdan çıkmaz. Cloud ent
 ```bash
 git clone <repo-url> baz-voice-studio
 cd baz-voice-studio
-cp .env.example .env
 make doctor
+make setup      # .env oluşturur ve engine token'ı üretir
+make install    # JS ve Python bağımlılıkları
 ```
 
 Web arayüzünü başlatmak için:
@@ -51,7 +52,15 @@ Go API'yi başlatmak için:
 make api-dev
 ```
 
-Sağlık kontrolü: http://127.0.0.1:8410/api/v1/system/health — AI engine komutları ilgili spike'ta eklenecektir.
+Sağlık kontrolü: http://127.0.0.1:8410/api/v1/system/health
+
+AI engine'i başlatmak için:
+
+```bash
+make engine-dev
+```
+
+Engine yalnızca backend tarafından, `BAZ_ENGINE_TOKEN` ile çağrılır.
 
 ### Portlar
 

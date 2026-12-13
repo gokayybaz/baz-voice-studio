@@ -9,8 +9,8 @@ COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 GO_PKG  := github.com/gokayybaz/baz-voice-studio/backend
 GO_LDFLAGS := -s -w -X $(GO_PKG)/internal/version.Version=$(VERSION) -X $(GO_PKG)/internal/version.Commit=$(COMMIT)
 
-.PHONY: help doctor test-repo test install web-dev web-build web-check \
-	api-dev api-build api-test api-check
+.PHONY: help doctor setup test-repo test install web-dev web-build web-check \
+	api-dev api-build api-test api-check engine-dev engine-test engine-check
 
 help: ## Kullanılabilir komutları listeler
 	@awk 'BEGIN {FS = ":.*##"; printf "BAZ Voice Studio\n\nKomutlar:\n"} \
@@ -22,8 +22,12 @@ doctor: ## Geliştirme ortamını ve araç sürümlerini kontrol eder
 test-repo: ## Repo bütünlüğünü ve .gitignore korumalarını test eder
 	@bash scripts/test-repo.sh
 
-install: ## JS bağımlılıklarını kurar (pnpm workspace)
+setup: ## .env dosyasını hazırlar ve engine token'ı üretir (güvenle tekrar çalıştırılabilir)
+	@bash scripts/setup-env.sh
+
+install: ## Tüm bağımlılıkları kurar (pnpm workspace + AI engine uv ortamı)
 	pnpm install
+	cd ai-engine && uv sync --frozen
 
 # ── Web (Next.js) ────────────────────────────────────────────
 
@@ -53,12 +57,25 @@ api-check: ## Go: format kontrolü + vet + golangci-lint + testler
 	cd backend && golangci-lint run ./...
 	$(MAKE) api-test
 
+# ── AI Engine (Python) ───────────────────────────────────────
+
+engine-dev: ## AI engine'i geliştirme modunda başlatır (http://127.0.0.1:8420)
+	cd ai-engine && uv run baz-engine
+
+engine-test: ## AI engine testlerini çalıştırır
+	cd ai-engine && uv run pytest
+
+engine-check: ## Engine: ruff lint + format kontrolü + mypy (strict) + testler
+	cd ai-engine && uv run ruff check .
+	cd ai-engine && uv run ruff format --check .
+	cd ai-engine && uv run mypy app tests
+	$(MAKE) engine-test
+
 # ── Tümü ─────────────────────────────────────────────────────
 
-test: test-repo web-check api-check ## Tüm testleri çalıştırır (servisler eklendikçe genişler)
+test: test-repo web-check api-check engine-check ## Tüm testleri çalıştırır (servisler eklendikçe genişler)
 
 # Aşağıdaki hedefler ilgili spike'larda eklenecek:
 #   dev        → 01.04 sonrası (frontend, backend, ai-engine birlikte)
 #   infra-up   → 01.05 (PostgreSQL + Redis)
 #   migrate    → 01.05
-#   engine lint, test → 01.04

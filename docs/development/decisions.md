@@ -72,3 +72,14 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
 - **Bağlam:** `.env.example` satır içi yorumlar içeriyor (`KEY=value   # açıklama`). Makefile `include` bu yorumları ve sondaki boşlukları değere katar; ek bir dotenv kütüphanesi ise davranışı gizler.
 - **Karar:** `caarlos0/env` ile tip güvenli okuma; `.env` için küçük, test edilmiş bir ayrıştırıcı (`internal/config/dotenv.go`). Gerçek ortam değişkenleri her zaman `.env`'den önceliklidir. Doğrulama tüm hataları tek seferde döndürür; geçersiz yapılandırmada sunucu başlamaz.
 - **Sonuç:** Tek bir ortam dosyası hem Go hem diğer servisler için kullanılabilir; `.env` dosyası olmadan da varsayılanlarla çalışır.
+
+## ADR-014 — Orkestratörde platform düzeyinde cihaz tespiti
+
+- **Bağlam:** Kabul kriteri M4 Pro'da `mps: true, cuda: false`. Ancak ADR-004 gereği orkestratör PyTorch/MLX yüklemiyor; `torch.backends.mps.is_available()` burada çağrılamaz.
+- **Karar:** `device_manager` desteği sistem sorgularıyla belirler: `sysctl`, `system_profiler SPDisplaysDataType` (Metal ailesi, GPU çekirdekleri), macOS sürümü, sürecin yerel arm64 olup olmadığı (Rosetta tespiti) ve Linux'ta `nvidia-smi`. Her backend `verified_by: "platform"` alanıyla döner. Framework düzeyindeki doğrulama Phase 02'de model runtime ortamlarında yapılacak ve `verified_by: "framework"` olarak raporlanacak. Komutlar yalnızca sabit argüman listeleriyle ve zaman aşımıyla çalıştırılır; shell kullanılmaz.
+- **Sonuç:** Orkestratör hafif kalır (~0,2 sn tespit, açılışta bir kez). "Kullanılabilir" ifadesinin hangi düzeyde doğrulandığı API'de açıkça görünür.
+
+## ADR-015 — Backend ↔ engine kimlik doğrulaması: paylaşılan token
+
+- **Karar:** Engine'in tüm `/v1` uçları `Authorization: Bearer <BAZ_ENGINE_TOKEN>` ister (sabit zamanlı karşılaştırma). Token en az 32 karakterdir. `make setup` 256 bitlik rastgele bir token üretir ve `.env` dosyasına (izin 600) yazar. Token yoksa engine başlamaz. Hata mesajları girilen değerleri hiçbir zaman göstermez.
+- **Sonuç:** Engine yalnızca loopback'e bağlı olsa bile aynı makinedeki başka bir süreç token olmadan model çalıştıramaz.

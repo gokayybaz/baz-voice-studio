@@ -43,7 +43,7 @@ Runtime süreci, orkestratörle aynı repodaki küçük `runtime_host` paketini 
 | `engine/model_registry.py` | Kurulu modellerin manifest'lerini okur (Go backend'in yazdığı `manifest.json`) |
 | `engine/model_manager.py` | Yükle/boşalt kararları, aktif modeller, LRU boşaltma |
 | `engine/runtime_manager.py` | Runtime süreçlerini başlatır, health-check eder, RPC yönlendirir, çökmeyi algılar |
-| `engine/device_manager.py` | Kullanılabilir backend'leri tespit eder: `mps`, `mlx`, `cuda`, `cpu`. Apple Silicon'da CUDA asla seçilmez |
+| `engine/device_manager.py` | Kullanılabilir backend'leri tespit eder: `mps`, `mlx`, `cuda`, `cpu`. Apple Silicon'da CUDA asla seçilmez. Orkestratörde platform düzeyinde tespit yapar (ADR-014) — **01.04'te uygulandı** |
 | `engine/resource_manager.py` | Bellek bütçesi: unified memory, model başına **ölçülmüş** RSS, eşzamanlı model limiti |
 
 ### Bellek bütçesi (M4 Pro 24 GB)
