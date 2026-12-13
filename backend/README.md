@@ -18,6 +18,7 @@ Repo kökünden:
 | `make migrate` / `migrate-down` / `migrate-status` | Migration'ları uygular / sonuncuyu geri alır / listeler |
 | `make db-generate` | `queries/*.sql` → `internal/database/dbgen` (sqlc, Docker ile) |
 | `make db-check` | Üretilmiş kodun güncel olduğunu doğrular (`sqlc diff` + `vet`) |
+| `make contracts-generate` | `contracts/*.yaml` → `internal/contracts/apigen` ve `internal/engine/enginegen` (oapi-codegen v2.9.0) |
 | `make test-integration` | PostgreSQL ve Redis entegrasyon testleri. PostgreSQL'de geçici bir veritabanı oluşturulur ve sonunda silinir. Redis'te yalnızca 15 numaralı veritabanı kullanılır; boş değilse testler çalışmaz |
 
 Binary komutları:
@@ -51,6 +52,8 @@ Ortam değişkenleri ile yapılır (bkz. kökteki [.env.example](../.env.example
 | `BAZ_REDIS_CONNECT_TIMEOUT` | `15s` | Açılışta Redis için beklenecek süre |
 | `BAZ_EMBEDDED_WORKER` | `true` | Worker'ı API süreci içinde çalıştırır |
 | `BAZ_WORKER_CONCURRENCY` | `4` | Aynı anda işlenecek en fazla görev (1–64) |
+| `BAZ_ENGINE_URL` | `http://127.0.0.1:8420/v1` | AI engine adresi; loopback dışı için `BAZ_ENGINE_ALLOW_REMOTE=true` gerekir |
+| `BAZ_ENGINE_TOKEN` | — | Engine ile paylaşılan anahtar (`make setup`). Yoksa engine kontrolü başarısız olur ve durum `degraded` döner |
 
 Geçersiz yapılandırmada sunucu başlamaz ve tüm hataları tek seferde listeler.
 
@@ -61,9 +64,15 @@ cmd/server/            # Giriş noktası (api, migrate, version)
 migrations/            # goose SQL migration'ları (binary'ye gömülü)
 queries/               # sqlc sorguları
 sqlc.yaml
+oapi/                  # oapi-codegen yapılandırmaları (contracts/ → Go)
 internal/
 ├── app/               # Router, middleware zinciri, HTTP sunucusu, graceful shutdown
 ├── config/            # Ortam değişkenleri + .env ayrıştırıcı + doğrulama
+├── contracts/
+│   ├── apigen/        # contracts/openapi.yaml'dan üretilen modeller — elle düzenlenmez
+│   └── contracttest/  # Yanıtları sözleşmeye göre doğrulayan test yardımcısı
+├── engine/            # AI engine istemcisi
+│   └── enginegen/     # contracts/engine.openapi.yaml'dan üretilen istemci — elle düzenlenmez
 ├── database/          # pgxpool bağlantısı, goose migrator, entegrasyon testleri
 │   └── dbgen/         # sqlc üretimi — elle düzenlenmez
 ├── redisx/            # Paylaşılan Redis istemcisi (+ redistest: izole test DB'si)
@@ -93,7 +102,7 @@ Yanıt biçimi:
   "meta": { "request_id": "..." } }
 ```
 
-PostgreSQL erişilemezse `status: "down"` ve HTTP `503` döner. Redis veya worker erişilemezse `status: "degraded"` ve HTTP `200` döner. Kontrolün `error` alanı yalnızca genel bir neden içerir; sürücü ayrıntıları loga yazılır.
+PostgreSQL erişilemezse `status: "down"` ve HTTP `503` döner. Redis, worker veya AI engine erişilemezse `status: "degraded"` ve HTTP `200` döner. Yanıtın kesin şeması: [contracts/openapi.yaml](../contracts/openapi.yaml). Kontrolün `error` alanı yalnızca genel bir neden içerir; sürücü ayrıntıları loga yazılır.
 
 Hata biçimi:
 

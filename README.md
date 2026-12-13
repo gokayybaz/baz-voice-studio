@@ -27,7 +27,7 @@ Ses kayıtlarınız ve ses profilleriniz bilgisayarınızdan çıkmaz. Cloud ent
 
 ## Hızlı Başlangıç
 
-Ön koşullar: Git, Node.js ≥ 24.15, pnpm ≥ 10, Go ≥ 1.25, uv, Docker Desktop. Opsiyonel: FFmpeg.
+Ön koşullar: Git, Node.js ≥ 24.15, pnpm ≥ 10, Go ≥ 1.26, uv, Docker Desktop. Opsiyonel: FFmpeg.
 
 ```bash
 git clone <repo-url> baz-voice-studio

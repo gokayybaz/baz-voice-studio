@@ -43,7 +43,7 @@ Tüm uçlar `Authorization: Bearer $BAZ_ENGINE_TOKEN` ister.
 |-------|-----|----------|
 | GET | `/v1/health` | Engine durumu, donanım ve execution backend tespiti |
 
-Yanıt ve hata biçimi Go backend ile aynıdır (`{data, meta}` / `{error}`).
+Yanıt ve hata biçimi Go backend ile aynıdır (`{data, meta}` / `{error}`). Kesin şema: [contracts/engine.openapi.yaml](../contracts/engine.openapi.yaml). `tests/test_contract.py`, gerçek yanıtları (bu makinenin gerçek donanım verisi dahil) bu sözleşmeye göre doğrular; sözleşmede olmayan bir alan eklenirse test başarısız olur.
 
 ### Cihaz tespiti
 
@@ -66,5 +66,5 @@ app/
 ├── api/                 # health, güvenlik (token), standart yanıtlar
 └── engine/
     └── device_manager.py
-tests/                   # pytest (sahte probe + gerçek Apple Silicon testi)
+tests/                   # pytest (sahte probe, gerçek Apple Silicon testi, sözleşme testleri)
 ```

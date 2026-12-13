@@ -1,0 +1,78 @@
+/**
+ * Tipli BAZ Voice Studio API istemcisi.
+ *
+ * Tipler `contracts/openapi.yaml` dosyasından üretilir (`pnpm api:generate`);
+ * sözleşme değişip tipler yeniden üretilmezse `make contracts-check` başarısız olur.
+ */
+import createClient from "openapi-fetch";
+
+import type { components, paths } from "./schema.gen";
+
+export type Health = components["schemas"]["Health"];
+export type CheckResult = components["schemas"]["CheckResult"];
+export type HealthStatus = components["schemas"]["HealthStatus"];
+export type ErrorBody = components["schemas"]["ErrorBody"];
+
+/** Varsayılan API adresi; `NEXT_PUBLIC_BAZ_API_URL` ile değiştirilir (frontend/.env.local). */
+export const DEFAULT_API_URL = "http://127.0.0.1:8410/api/v1";
+
+export function apiBaseUrl(): string {
+  return process.env.NEXT_PUBLIC_BAZ_API_URL || DEFAULT_API_URL;
+}
+
+export type ApiClient = ReturnType<typeof createClient<paths>>;
+
+export function createApiClient(
+  options: { baseUrl?: string; fetch?: typeof fetch } = {},
+): ApiClient {
+  return createClient<paths>({
+    baseUrl: options.baseUrl ?? apiBaseUrl(),
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+  });
+}
+
+/** API'nin standart hata yanıtı ya da ağ hatası. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+    readonly requestId?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function isErrorResponse(value: unknown): value is { error: ErrorBody } {
+  return typeof value === "object" && value !== null && "error" in value;
+}
+
+/**
+ * Sistem sağlık raporunu döndürür. Kritik bir bağımlılık düştüğünde API 503
+ * ile yine bir rapor döner (`status: "down"`); bu bir hata değil, rapordur.
+ */
+export async function fetchSystemHealth(client: ApiClient = createApiClient()): Promise<Health> {
+  let result;
+  try {
+    result = await client.GET("/system/health");
+  } catch {
+    throw new ApiError("API'ye ulaşılamadı. Backend çalışıyor mu?", 0, "NETWORK_ERROR");
+  }
+  const { data, error, response } = result;
+  if (data) return data.data;
+  if (error && "data" in error) return error.data;
+  if (isErrorResponse(error)) {
+    throw new ApiError(
+      error.error.message,
+      response.status,
+      error.error.code,
+      error.error.request_id,
+    );
+  }
+  throw new ApiError(
+    `Beklenmeyen API yanıtı (HTTP ${response.status})`,
+    response.status,
+    "UNEXPECTED_RESPONSE",
+  );
+}

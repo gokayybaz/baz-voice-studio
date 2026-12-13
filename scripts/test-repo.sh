@@ -41,7 +41,7 @@ for f in README.md PROJECT_STATUS.md CHANGELOG.md CONTRIBUTING.md .gitignore .gi
 done
 
 echo "Yok sayılması gerekenler (gizli bilgi, ses, model)"
-for f in .env .env.local backend/.env ai-engine/.env.production \
+for f in .env .env.local backend/.env ai-engine/.env.production frontend/.env.local frontend/.env \
          baz-data/voices/references/x/ref.wav baz-data/models/installed/m/model.safetensors \
          recording.wav sample.mp3 voice.flac memo.m4a clip.ogg \
          weights.pt model.pth model.ckpt pytorch_model.bin model.onnx model.gguf \
@@ -53,7 +53,9 @@ for f in .env .env.local backend/.env ai-engine/.env.production \
 done
 
 echo "İzlenmesi gerekenler"
-for f in .env.example ai-engine/tests/fixtures/synthetic/sine_440hz.wav \
+for f in .env.example frontend/.env.example contracts/openapi.yaml contracts/engine.openapi.yaml contracts/env.schema.json \
+         backend/internal/contracts/apigen/apigen.gen.go backend/internal/engine/enginegen/enginegen.gen.go frontend/src/lib/api/schema.gen.ts \
+         ai-engine/tests/fixtures/synthetic/sine_440hz.wav \
          frontend/src/app/page.tsx backend/cmd/server/main.go ai-engine/app/main.py \
          registry/catalog/anka-tts.yaml contracts/openapi.yaml \
          backend/go.mod backend/go.sum backend/.golangci.yml \

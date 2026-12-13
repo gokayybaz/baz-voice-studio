@@ -161,6 +161,9 @@ func TestDatabaseConfigValidation(t *testing.T) {
 		"redis şeması":    {"BAZ_REDIS_URL": "http://:" + secret + "@127.0.0.1:6389/0"},
 		"redis host yok":  {"BAZ_REDIS_URL": "redis://:" + secret + "@"},
 		"worker sayısı":   {"BAZ_WORKER_CONCURRENCY": "0"},
+		"engine uzak":     {"BAZ_ENGINE_URL": "http://192.168.1.5:8420/v1"},
+		"engine şeması":   {"BAZ_ENGINE_URL": "ftp://127.0.0.1/v1"},
+		"kısa token":      {"BAZ_ENGINE_TOKEN": secret},
 	}
 	for name, env := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -180,5 +183,16 @@ func TestDatabaseConfigValidation(t *testing.T) {
 	}
 	if cfg.Database.MaxConns != 10 || cfg.Database.ConnectTimeout != 15*time.Second {
 		t.Errorf("beklenmeyen varsayılanlar: %+v", cfg.Database)
+	}
+}
+
+func TestEngineRemoteRequiresOptIn(t *testing.T) {
+	env := map[string]string{"BAZ_ENGINE_URL": "https://engine.example:8420/v1", "BAZ_ENGINE_ALLOW_REMOTE": "true"}
+	if _, err := Load(env); err != nil {
+		t.Fatalf("açıkça izin verilen uzak engine kabul edilmeli: %v", err)
+	}
+	cfg, err := Load(map[string]string{})
+	if err != nil || cfg.Engine.URL != "http://127.0.0.1:8420/v1" || cfg.Engine.Token != "" {
+		t.Fatalf("varsayılan engine ayarları beklenmedik: %+v (%v)", cfg.Engine, err)
 	}
 }

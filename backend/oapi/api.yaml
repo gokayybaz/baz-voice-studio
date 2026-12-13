@@ -1,0 +1,7 @@
+# oapi-codegen — public API modelleri (contracts/openapi.yaml)
+# Üretim: make contracts-generate (çıktı yolu Makefile ve scripts/check-contracts.sh içinde -o ile verilir)
+package: apigen
+generate:
+  models: true
+output-options:
+  skip-prune: true

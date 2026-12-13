@@ -29,6 +29,7 @@ Repo kökünden: `make web-dev`, `make web-build`, `make web-check`. Bu dizinden
 | `pnpm format` / `format:check` | Prettier                                                         |
 | `pnpm test` / `test:watch`     | Vitest                                                           |
 | `pnpm check`                   | typecheck + lint + format kontrolü + test                        |
+| `pnpm api:generate`            | `contracts/openapi.yaml` → `src/lib/api/schema.gen.ts`           |
 
 ## Yapı
 
@@ -36,10 +37,36 @@ Repo kökünden: `make web-dev`, `make web-build`, `make web-check`. Bu dizinden
 src/
 ├── app/              # Route'lar (ince kalır)
 ├── components/ui/    # shadcn bileşenleri
-└── lib/              # yardımcılar
+└── lib/
+    ├── api/          # Tipli API istemcisi (openapi-fetch) + üretilmiş sözleşme tipleri
+    └── utils.ts
 ```
 
 Feature klasörleri (`features/`), i18n (`i18n/`) ve store'lar ilgili spike'larda eklenecek.
+
+## API istemcisi
+
+Tipler `contracts/openapi.yaml`'dan üretilir; elle yazılmaz. Sözleşme değişince repo kökünde `make contracts-generate` çalıştırın.
+
+```ts
+import { fetchSystemHealth } from "@/lib/api/client";
+
+const health = await fetchSystemHealth(); // 503 "down" raporu da hata değil, rapor olarak döner
+```
+
+Hatalar `ApiError` olarak gelir (`status`, `code`, `requestId`). Ağ hatasında `code` değeri `NETWORK_ERROR` olur.
+
+## Ortam değişkenleri
+
+Next.js yalnızca bu klasördeki `.env*` dosyalarını okur. Kök `.env` bilerek yüklenmez; böylece backend sırları Next sürecine taşınmaz.
+
+```bash
+cp .env.example .env.local   # isteğe bağlı
+```
+
+| Değişken                  | Varsayılan                     | Açıklama                                    |
+| ------------------------- | ------------------------------ | ------------------------------------------- |
+| `NEXT_PUBLIC_BAZ_API_URL` | `http://127.0.0.1:8410/api/v1` | Go API adresi; build sırasında koda gömülür |
 
 ## Notlar
 

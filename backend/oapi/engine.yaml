@@ -1,0 +1,6 @@
+# oapi-codegen — AI engine istemcisi (contracts/engine.openapi.yaml)
+# Üretim: make contracts-generate (çıktı yolu Makefile ve scripts/check-contracts.sh içinde -o ile verilir)
+package: enginegen
+generate:
+  models: true
+  client: true

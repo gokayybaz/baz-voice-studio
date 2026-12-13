@@ -9,12 +9,13 @@ COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 GO_PKG  := github.com/gokayybaz/baz-voice-studio/backend
 GO_LDFLAGS := -s -w -X $(GO_PKG)/internal/version.Version=$(VERSION) -X $(GO_PKG)/internal/version.Commit=$(COMMIT)
 SQLC_IMAGE := sqlc/sqlc:1.31.1
+OAPI_CODEGEN := go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 COMPOSE    := docker compose --env-file $(if $(wildcard .env),.env,.env.example)
 
 .PHONY: help doctor setup test-repo test install web-dev web-build web-check \
 	api-dev api-build api-test api-check engine-dev engine-test engine-check \
 	infra-up infra-down infra-logs infra-ps migrate migrate-down migrate-status \
-	db-generate db-check test-integration test-all
+	db-generate db-check test-integration test-all contracts-generate contracts-check
 
 help: ## Kullanılabilir komutları listeler
 	@awk 'BEGIN {FS = ":.*##"; printf "BAZ Voice Studio\n\nKomutlar:\n"} \
@@ -94,6 +95,17 @@ db-check: ## Üretilmiş sqlc kodunun güncel olduğunu doğrular
 test-integration: ## PostgreSQL ve Redis entegrasyon testleri (önce: make infra-up)
 	cd backend && BAZ_REQUIRE_DB_TESTS=1 go test -race -count=1 ./internal/database/... ./internal/queue/...
 
+# ── Sözleşmeler (contracts/) ─────────────────────────────────
+
+contracts-generate: ## OpenAPI sözleşmelerinden Go ve TypeScript kodunu üretir
+	cd backend && $(OAPI_CODEGEN) -config oapi/api.yaml -o internal/contracts/apigen/apigen.gen.go ../contracts/openapi.yaml
+	cd backend && $(OAPI_CODEGEN) -config oapi/engine.yaml -o internal/engine/enginegen/enginegen.gen.go ../contracts/engine.openapi.yaml
+	pnpm --filter @baz/frontend api:generate
+
+contracts-check: ## Üretilmiş kodun sözleşmelerle güncel olduğunu ve .env sözleşmesini doğrular
+	@bash scripts/check-contracts.sh
+	cd ai-engine && uv run python ../scripts/check_env_contract.py
+
 # ── AI Engine (Python) ───────────────────────────────────────
 
 engine-dev: ## AI engine'i geliştirme modunda başlatır (http://127.0.0.1:8420)
@@ -103,14 +115,14 @@ engine-test: ## AI engine testlerini çalıştırır
 	cd ai-engine && uv run pytest
 
 engine-check: ## Engine: ruff lint + format kontrolü + mypy (strict) + testler
-	cd ai-engine && uv run ruff check .
-	cd ai-engine && uv run ruff format --check .
+	cd ai-engine && uv run ruff check . ../scripts
+	cd ai-engine && uv run ruff format --check . ../scripts
 	cd ai-engine && uv run mypy app tests
 	$(MAKE) engine-test
 
 # ── Tümü ─────────────────────────────────────────────────────
 
-test: test-repo web-check api-check engine-check ## Birim testleri ve statik kontroller (Docker gerektirmez)
+test: test-repo contracts-check web-check api-check engine-check ## Birim testleri ve statik kontroller (Docker gerektirmez)
 
 test-all: test db-check test-integration ## test + sqlc tutarlılığı + PostgreSQL entegrasyon testleri
 

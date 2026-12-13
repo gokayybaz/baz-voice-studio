@@ -4,3 +4,4 @@ coverage
 pnpm-lock.yaml
 next-env.d.ts
 AGENTS.md
+src/lib/api/schema.gen.ts

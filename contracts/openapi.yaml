@@ -1,0 +1,169 @@
+openapi: 3.1.0
+info:
+  title: BAZ Voice Studio API
+  version: 0.1.0
+  summary: Public API — frontend ↔ Go backend
+  description: |
+    BAZ Voice Studio'nun public API sözleşmesi. Bu dosya **tek doğruluk kaynağıdır**:
+    TypeScript tipleri (`openapi-typescript`) ve Go modelleri (`oapi-codegen`) buradan üretilir,
+    Go backend'in gerçek yanıtları testlerde bu şemaya göre doğrulanır.
+
+    - Başarılı yanıt: `{ "data": ..., "meta": { "request_id": ... } }`
+    - Hata yanıtı: `{ "error": { "code", "message", "details?", "request_id" } }`
+    - Kimlik doğrulama Phase 07'de eklenecek (TD-001); API yalnızca loopback'e bağlanır.
+  license:
+    name: Proprietary
+servers:
+  - url: http://127.0.0.1:8410/api/v1
+    description: Yerel geliştirme
+tags:
+  - name: system
+    description: Sistem durumu ve izleme
+paths:
+  /system/health:
+    get:
+      operationId: getSystemHealth
+      tags: [system]
+      summary: Servis durumu ve bağımlılık kontrolleri
+      description: |
+        Bağımlılık kontrollerini eşzamanlı çalıştırır (her biri en fazla 2 sn).
+        Kritik bir kontrol başarısızsa `down` ve HTTP 503; yalnızca kritik olmayanlar
+        başarısızsa `degraded` ve HTTP 200 döner. Kontrol hatası yalnızca genel bir
+        neden içerir; ayrıntılar sunucu loguna yazılır.
+      responses:
+        "200":
+          description: Servis çalışıyor (`ok` veya `degraded`)
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Kritik bir bağımlılık erişilemiyor (`down`)
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        default:
+          $ref: "#/components/responses/Error"
+components:
+  headers:
+    RequestID:
+      description: İstek kimliği; istemci geçerli bir değer gönderdiyse aynısı döner.
+      schema:
+        type: string
+        pattern: "^[A-Za-z0-9._-]{1,64}$"
+  responses:
+    Error:
+      description: Standart hata yanıtı
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    Meta:
+      type: object
+      additionalProperties: false
+      required: [request_id]
+      properties:
+        request_id:
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+    ErrorCode:
+      type: string
+      pattern: "^[A-Z][A-Z_]*$"
+      description: |
+        Makine tarafından okunabilir hata kodu. Bilinen kodlar: `VALIDATION_FAILED`,
+        `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
+        `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`. İstemciler bilinmeyen kodları
+        genel hata olarak ele almalıdır.
+      examples: [NOT_FOUND]
+    ErrorBody:
+      type: object
+      additionalProperties: false
+      required: [code, message, request_id]
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        message:
+          type: string
+          description: Kullanıcıya gösterilebilir Türkçe mesaj
+        details:
+          type: object
+          description: Hataya özgü ek bilgiler (ör. alan doğrulama hataları)
+        request_id:
+          type: string
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorBody"
+    HealthStatus:
+      type: string
+      enum: [ok, degraded, down]
+    CheckResult:
+      type: object
+      additionalProperties: false
+      required: [name, status, critical, latency_ms]
+      properties:
+        name:
+          type: string
+          description: Kontrol adı
+          examples: [postgres, redis, worker, engine]
+        status:
+          type: string
+          enum: [ok, fail]
+        critical:
+          type: boolean
+          description: Başarısız olursa servis `down` sayılır
+        latency_ms:
+          type: number
+          format: double
+          minimum: 0
+          description: Ölçülen kontrol süresi (milisaniye)
+        error:
+          type: string
+          description: Yalnızca başarısız kontrollerde, genel neden
+          enum: [kontrol başarısız, zaman aşımı]
+          x-enum-varnames: [CheckErrorFailed, CheckErrorTimeout]
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, service, version, commit, started_at, uptime_seconds, checks]
+      properties:
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        service:
+          type: string
+          const: baz-api
+        version:
+          type: string
+        commit:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        uptime_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckResult"
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/Health"
+        meta:
+          $ref: "#/components/schemas/Meta"

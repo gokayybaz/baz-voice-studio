@@ -30,7 +30,22 @@ type Config struct {
 	Database DatabaseConfig
 	Redis    RedisConfig
 	Worker   WorkerConfig
+	Engine   EngineConfig
 }
+
+// EngineConfig configures access to the Python AI engine.
+type EngineConfig struct {
+	URL string `env:"BAZ_ENGINE_URL" envDefault:"http://127.0.0.1:8420/v1"`
+	// Token is shared with the engine (ADR-015). Empty → the engine check fails
+	// (degraded) until 'make setup' generates one.
+	Token string `env:"BAZ_ENGINE_TOKEN"`
+	// AllowRemote permits a non-loopback engine URL. The token travels in a
+	// header, over plain HTTP unless the URL is https.
+	AllowRemote bool `env:"BAZ_ENGINE_ALLOW_REMOTE" envDefault:"false"`
+}
+
+// minEngineTokenLength matches the engine's own requirement.
+const minEngineTokenLength = 32
 
 // RedisConfig configures Redis (task queue and event bus).
 type RedisConfig struct {
@@ -132,6 +147,10 @@ func (c Config) Validate() error {
 	if c.Redis.ConnectTimeout <= 0 {
 		errs = append(errs, errors.New("BAZ_REDIS_CONNECT_TIMEOUT pozitif olmalı"))
 	}
+	if err := c.Engine.validate(); err != nil {
+		errs = append(errs, err...)
+	}
+
 	if c.Worker.Concurrency < 1 || c.Worker.Concurrency > 64 {
 		errs = append(errs, fmt.Errorf("BAZ_WORKER_CONCURRENCY 1-64 arasında olmalı: %d", c.Worker.Concurrency))
 	}
@@ -194,4 +213,21 @@ func validateRedisURL(raw string) error {
 		return errors.New("BAZ_REDIS_URL geçersiz (biçim: redis://:parola@host:port/db)")
 	}
 	return nil
+}
+
+func (e EngineConfig) validate() []error {
+	var errs []error
+	u, err := url.Parse(e.URL)
+	switch {
+	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "":
+		errs = append(errs, errors.New("BAZ_ENGINE_URL geçersiz (biçim: http://127.0.0.1:8420/v1)"))
+	case !e.AllowRemote && !isLoopbackHost(u.Hostname()):
+		errs = append(errs, fmt.Errorf(
+			"BAZ_ENGINE_URL %q bir loopback adresi değil; engine token'ı ağ üzerinden gönderileceği için BAZ_ENGINE_ALLOW_REMOTE=true gerekir",
+			u.Host))
+	}
+	if e.Token != "" && len(e.Token) < minEngineTokenLength {
+		errs = append(errs, fmt.Errorf("BAZ_ENGINE_TOKEN en az %d karakter olmalı ('make setup' üretir)", minEngineTokenLength))
+	}
+	return errs
 }

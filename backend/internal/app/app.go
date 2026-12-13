@@ -31,6 +31,7 @@ type Deps struct {
 	DB     Pinger // critical: without PostgreSQL the API cannot serve data
 	Redis  Pinger // non-critical: queue/events unavailable → degraded
 	Worker Pinger // non-critical, only when the worker runs in this process
+	Engine Pinger // non-critical: AI features unavailable → degraded
 }
 
 // PingFunc adapts a function to Pinger.
@@ -57,6 +58,9 @@ func New(cfg config.Config, logger *slog.Logger, deps Deps) *App {
 	}
 	if deps.Worker != nil {
 		checks = append(checks, system.Check{Name: "worker", Critical: false, Run: deps.Worker.Ping})
+	}
+	if deps.Engine != nil {
+		checks = append(checks, system.Check{Name: "engine", Critical: false, Run: deps.Engine.Ping})
 	}
 	health := system.NewService(version.Version, version.Commit, time.Now(), checks...).WithLogger(logger)
 

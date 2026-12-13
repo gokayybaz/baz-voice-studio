@@ -32,6 +32,7 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/config"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database/dbgen"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/engine"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/events"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/logging"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
@@ -147,9 +148,18 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 	}
 	defer func() { _ = rdb.Close() }()
 
+	engineClient, err := engine.NewClient(cfg.Engine.URL, cfg.Engine.Token)
+	if err != nil {
+		return err
+	}
+	if cfg.Engine.Token == "" {
+		logger.WarnContext(ctx, "BAZ_ENGINE_TOKEN tanımlı değil; AI engine kullanılamaz ('make setup')")
+	}
+
 	deps := app.Deps{
-		DB:    pool,
-		Redis: app.PingFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
+		DB:     pool,
+		Redis:  app.PingFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
+		Engine: engineClient,
 	}
 	if cfg.Worker.Embedded {
 		worker, err := startWorker(cfg, rdb, logger)

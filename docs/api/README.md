@@ -1,6 +1,6 @@
 # API Sözleşme Taslağı
 
-Public API: `http://127.0.0.1:8410/api/v1` — kesin sözleşme Spike 01.07'de `contracts/openapi.yaml` olarak oluşturulacak; aşağıdaki liste taslaktır. Yanıt ve hata formatı için bkz. [backend.md](../architecture/backend.md#4-standart-api-yanıt-formatı).
+Public API: `http://127.0.0.1:8410/api/v1`. **Uygulanan uçların kesin sözleşmesi [contracts/openapi.yaml](../../contracts/openapi.yaml)** dosyasındadır (engine için [contracts/engine.openapi.yaml](../../contracts/engine.openapi.yaml)). Aşağıdaki liste henüz uygulanmamış uçlar için taslaktır; her uç uygulandığı spike'ta önce sözleşmeye eklenir. Yanıt ve hata formatı için bkz. [backend.md](../architecture/backend.md#4-standart-api-yanıt-formatı).
 
 Uzun işlemler `202 Accepted` + `{ "data": { "job_id": "..." } }` döner; ilerleme `GET /api/v1/events` (SSE) üzerinden yayınlanır.
 

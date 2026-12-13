@@ -104,3 +104,24 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - Sağlık kontrolünde `redis` ve `worker` **kritik değildir**: Redis düşerse API `degraded` (200) döner ve UI/veritabanı okumalarına hizmet etmeyi sürdürür. Açılışta ise Redis zorunludur; erişilemezse API anlaşılır bir hatayla başlamaz.
   - Asynq boş kuyruk kontrol aralığı 1 sn yerine 200 ms; ölçülen gecikme 92–1484 ms'den 90–275 ms'ye indi.
 - **Sonuç:** Lisans tercihi yeniden değerlendirilirse BSD lisanslı Valkey, Asynq ile protokol uyumlu bir alternatiftir.
+
+## ADR-018 — Sözleşme önce: OpenAPI 3.1, üretilen kod ve yanıt doğrulaması
+
+- **Bağlam:** Üç dil (TypeScript, Go, Python) aynı veri yapılarını kullanıyor. Elle senkron tutulan tipler sessizce birbirinden ayrışır.
+- **Karar:**
+  - `contracts/openapi.yaml` (public) ve `contracts/engine.openapi.yaml` (dahili) **OpenAPI 3.1** ile yazılır ve tek doğruluk kaynağıdır. 3.1, JSON Schema 2020-12 ile uyumludur; oapi-codegen 2.9, kin-openapi, openapi-typescript 7 ve openapi-core bu sürümü destekler.
+  - Üretim: oapi-codegen v2.9.0 (Go modelleri + engine istemcisi), openapi-typescript 7.13 (TS tipleri) ve openapi-fetch (tipli fetch istemcisi). Go'daki sağlık yanıtı üretilen `apigen` tipleri üzerinden yazılır; alan uyumu derleme zamanında denetlenir.
+  - Doğrulama: Go handler yanıtları (kin-openapi) ve gerçek engine yanıtları (openapi-core, gerçek donanım verisi dahil) testlerde sözleşmeye göre doğrulanır. Şemalar `additionalProperties: false` kullanır.
+  - `make contracts-check` kodu geçici bir klasöre üretip repodakiyle karşılaştırır ve `make test`'in parçasıdır.
+  - **En düşük Go sürümü 1.26'ya yükseltildi:** oapi-codegen v2.9 ve üretilen kodun kullandığı `oapi-codegen/runtime` ≥ v1.9 Go 1.26 gerektiriyor. Üreticiyi çalıştırmak zaten Go 1.26 istediğinden, eski bir runtime'a sabitlemek yalnızca karmaşıklık eklerdi. oapi-codegen `go.mod`'a eklenmez; Makefile'dan sabit sürümle `go run ...@v2.9.0` olarak çalışır.
+  - **Ortam değişkenleri:** `contracts/env.schema.json`, kök `.env`'deki her değişkenin biçimini, gizli olup olmadığını ve hangi bileşenin okuduğunu (`api`, `engine`, `compose`) tanımlar; `scripts/check_env_contract.py` bunu kodla karşılaştırır. Hiçbir bileşenin okumadığı değişkenler `.env.example`'dan çıkarıldı ve `x-baz-planned` altında listelendi. Böylece işe yaramayan bir ayar, çalışıyormuş izlenimi vermez.
+  - **Frontend değişkenleri** `frontend/.env.example`'dadır. Kök `.env` Next.js'e yüklenmez; aksi halde veritabanı parolası ve engine token'ı gibi sırlar Next sunucu sürecine taşınırdı.
+- **Sonuç:** Bir alanı değiştirmek; sözleşmeyi değiştirmek, kodu yeniden üretmek ve testleri geçirmek demektir. Bunlardan biri atlanırsa `make test` başarısız olur.
+
+## ADR-019 — Backend → AI engine istemcisi
+
+- **Karar:**
+  - Backend engine'i sözleşmeden üretilen istemciyle, `BAZ_ENGINE_URL` (varsayılan `http://127.0.0.1:8420/v1`) ve `BAZ_ENGINE_TOKEN` ile çağırır.
+  - Token düz HTTP başlığında gittiği için loopback dışı adres yalnızca `BAZ_ENGINE_ALLOW_REMOTE=true` ile kabul edilir. Yönlendirmeler izlenmez. Token yoksa hiç istek gönderilmez.
+  - Sağlık kontrolünde `engine` kritik değildir: engine kapalıysa API `degraded` (200) döner; veri ve arayüz çalışmaya devam eder.
+- **Sonuç:** Backend engine olmadan da başlar; AI özellikleri engine gelene kadar kullanılamaz.

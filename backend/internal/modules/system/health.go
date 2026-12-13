@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/contracts/apigen"
 )
 
 // Health status values.
@@ -138,9 +140,9 @@ func (s *Service) runCheck(ctx context.Context, c Check) CheckResult {
 		result.Status = StatusFail
 		// The response only carries a generic reason: driver errors can contain
 		// user names, database names and addresses. Details go to the log.
-		result.Error = "kontrol başarısız"
+		result.Error = string(apigen.CheckErrorFailed)
 		if errors.Is(err, context.DeadlineExceeded) {
-			result.Error = "zaman aşımı"
+			result.Error = string(apigen.CheckErrorTimeout)
 		}
 		s.logger.WarnContext(ctx, "sağlık kontrolü başarısız",
 			slog.String("check", c.Name), slog.Bool("critical", c.Critical), slog.Any("error", err))
