@@ -1,0 +1,45 @@
+# Proje Durumu — BAZ Voice Studio
+
+**Son güncelleme:** 2026-12-13
+**Aktif faz:** Phase 01 — Foundation
+**Aktif spike:** —
+**Sıradaki spike:** 01.02 — Next.js Application Setup
+
+## Phase 01 — Foundation
+
+| Spike | Ad | Durum | Başlangıç | Tamamlanma | Commit | Testler | Sonraki |
+|-------|----|-------|-----------|------------|--------|---------|---------|
+| 01.01 | Monorepo Initialization | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | ilk commit (`git log --grep "Spike 01.01"`) | doctor ✔ · test-repo ✔ · shellcheck ✔ | 01.02 |
+| 01.02 | Next.js Application Setup | ⬜ Bekliyor | — | — | — | — | 01.03 |
+| 01.03 | Go Backend Bootstrap | ⬜ Bekliyor | — | — | — | — | 01.04 |
+| 01.04 | Python AI Engine Bootstrap | ⬜ Bekliyor | — | — | — | — | 01.05 |
+| 01.05 | PostgreSQL Integration | ⬜ Bekliyor | — | — | — | — | 01.06 |
+| 01.06 | Redis Integration | ⬜ Bekliyor | — | — | — | — | 01.07 |
+| 01.07 | Shared Configuration & Contracts | ⬜ Bekliyor | — | — | — | — | 01.08 |
+| 01.08 | Design System | ⬜ Bekliyor | — | — | — | — | 01.09 |
+| 01.09 | Application Shell | ⬜ Bekliyor | — | — | — | — | 01.10 |
+| 01.10 | Health & System Monitoring | ⬜ Bekliyor | — | — | — | — | 01.11 |
+| 01.11 | Overview Dashboard Foundation | ⬜ Bekliyor | — | — | — | — | 01.12 |
+| 01.12 | Phase 01 Closure | ⬜ Bekliyor | — | — | — | — | Phase 02 |
+
+## Fazlar
+
+| Faz | Ad | Durum |
+|-----|----|-------|
+| 01 | Foundation | 🟦 Devam ediyor (1/12) |
+| 02 | Model Infrastructure | ⬜ |
+| 03 | Voice Cloning | ⬜ |
+| 04 | TTS Studio | ⬜ |
+| 05 | Audio Tools | ⬜ |
+| 06 | Benchmark Lab | ⬜ |
+| 07 | Production Readiness | ⬜ |
+
+## Git
+
+- Branch: `main`
+- Remote: **yapılandırılmadı** — push bekliyor
+
+## Açık Riskler
+
+- Model lisansları ve Türkçe destek seviyeleri henüz doğrulanmadı (TD-002).
+- Phase 07'ye kadar API kimlik doğrulaması yok, yalnızca localhost (TD-001).

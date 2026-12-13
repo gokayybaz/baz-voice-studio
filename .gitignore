@@ -1,0 +1,103 @@
+# ─────────────────────────────────────────────────────────────
+# BAZ Voice Studio — Git'e GİRMEMESİ gerekenler
+# Kişisel ses kayıtları, model ağırlıkları ve gizli bilgiler
+# asla commit edilmez.
+# ─────────────────────────────────────────────────────────────
+
+# Gizli bilgiler / ortam dosyaları
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials*.json
+
+# Yerel veri dizini (modeller, ses profilleri, üretimler, loglar)
+/baz-data/
+baz-data/
+
+# Model ağırlıkları ve büyük ikili dosyalar
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.onnx
+*.gguf
+*.ggml
+*.npz
+*.h5
+*.tflite
+*.mlmodel
+*.mlpackage/
+*.part
+
+# Ses dosyaları (kişisel kayıtlar dahil)
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.opus
+*.aac
+*.aiff
+*.aif
+*.webm
+# İstisna: yalnızca SENTETİK (programla üretilmiş) test ses dosyaları
+!**/tests/fixtures/synthetic/*.wav
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+.pnpm-store/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Go
+/backend/bin/
+*.test
+*.out
+go.work.sum
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Hugging Face / ML önbellekleri
+.cache/
+hf_cache/
+
+# Loglar ve geçici dosyalar
+*.log
+logs/
+tmp/
+temp/
+
+# İşletim sistemi / editör
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+
+# Claude Code yerel ayarları
+.claude/settings.local.json

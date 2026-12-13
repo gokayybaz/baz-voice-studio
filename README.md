@@ -1,0 +1,53 @@
+# BAZ Voice Studio
+
+> **Your Voice. Your Studio. Your AI.**
+
+BAZ Voice Studio, tamamen kendi bilgisayarınızda çalışan bir **yerel AI ses prodüksiyon platformudur**. Kendi sesinizi klonlayabilir, açık kaynaklı TTS modellerini keşfedip indirebilir, bu modelleri yönetip karşılaştırabilir ve ses kayıtlarınızı tek bir stüdyoda işleyebilirsiniz.
+
+**Local First · Privacy First · AI Powered · Modular Architecture · Professional Audio Experience**
+
+Ses kayıtlarınız ve ses profilleriniz bilgisayarınızdan çıkmaz. Cloud entegrasyonları varsayılan olarak kapalıdır.
+
+> ⚠️ **Durum:** Erken geliştirme aşaması — Phase 01 (Foundation). Güncel ilerleme için [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Bileşenler
+
+| Dizin | Açıklama | Teknoloji |
+|-------|----------|-----------|
+| [`frontend/`](frontend) | Web arayüzü (yalnızca UI) | Next.js, React, TypeScript, Tailwind, shadcn/ui |
+| [`backend/`](backend) | API, iş mantığı, job queue, model registry | Go, Chi, PostgreSQL, Redis (Asynq) |
+| [`ai-engine/`](ai-engine) | Model çalıştırma ve ses işleme | Python 3.12, PyTorch (MPS/CUDA), MLX, uv |
+| [`contracts/`](contracts) | Paylaşılan API sözleşmeleri | OpenAPI 3.1 |
+| [`registry/`](registry) | Model kataloğu (metadata) | YAML |
+
+## Hedef Donanım
+
+- **Birincil:** Apple Silicon (M4 Pro, 24 GB Unified Memory) — MPS ve MLX backend'leri
+- **İkincil:** NVIDIA GPU'lu Linux — CUDA
+
+## Hızlı Başlangıç
+
+Ön koşullar: Git, Node.js ≥ 22, pnpm ≥ 10, Go ≥ 1.25, uv, Docker Desktop. Opsiyonel: FFmpeg.
+
+```bash
+git clone <repo-url> baz-voice-studio
+cd baz-voice-studio
+cp .env.example .env
+make doctor
+```
+
+Servisleri başlatma komutları (`make dev`, `make infra-up`) ilgili spike'larda eklenecektir.
+
+## Dokümantasyon
+
+- [Sistem mimarisi](docs/architecture/overview.md)
+- [Backend](docs/architecture/backend.md) · [Frontend ve design system](docs/architecture/frontend.md) · [AI Engine](docs/architecture/ai-engine.md)
+- [Veritabanı](docs/architecture/database.md) · [Altyapı ve depolama](docs/architecture/infrastructure.md)
+- [API sözleşme taslağı](docs/api/README.md)
+- [Yol haritası](docs/development/roadmap.md) · [Fazlar](docs/development/phases.md) · [Spike'lar](docs/development/spikes.md)
+- [Mimari kararlar (ADR)](docs/development/decisions.md) · [Teknik borç](docs/development/technical-debt.md)
+- [Katkı rehberi](CONTRIBUTING.md) · [Değişiklik günlüğü](CHANGELOG.md)
+
+## Sorumlu Kullanım
+
+Ses klonlama yalnızca kendi sesiniz veya kullanım izni aldığınız sesler için yapılmalıdır. Uygulama, profil oluştururken açık onay ister.

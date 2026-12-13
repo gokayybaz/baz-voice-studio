@@ -1,0 +1,21 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.go text eol=lf
+*.py text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.md text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.sql text eol=lf
+
+# İkili dosyalar
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.wav binary
+
+# Üretilen kod: diff'lerde daraltılır
+backend/internal/database/sqlc/** linguist-generated=true
+frontend/src/lib/api/schema.d.ts linguist-generated=true
