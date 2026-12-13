@@ -108,6 +108,20 @@ Uygulama: presetler `src/lib/design/motion.ts`'te (`transitions`, `pageVariants`
 
 < 1024 px: sidebar drawer'a dönüşür; inspector tam ekran sheet olur.
 
+Uygulama (Spike 01.09, `src/components/layout/`):
+
+- **Kenar çubuğu:** 240 px; daraltılınca 64 px, yalnızca simgeler. Adlar ipucunda ve erişilebilir adda kalır. Daraltma tercihi `localStorage`'da tutulur (`baz-ui`). Etkin öğe en uzun eşleşen önekle bulunur (`/voices/new` → Ses Klonlama, `/voices/abc` → Ses Kütüphanesi) ve `aria-current="page"` ile işaretlenir.
+- **Üst çubuk:** Mobil menü düğmesi, konum (grup / sayfa), sağ panel düğmesi (yalnızca sayfada sağ panel varsa), dil ve tema. Arama, bildirimler ve aktif model göstergesi ilgili özellikler gelince eklenecek; işlevsiz düğme gösterilmez.
+- **Sağ panel (inspector):** Sayfa `<InspectorPanel>` render ettiğinde kullanılabilir olur. Sayfadan ayrılınca kapanır.
+- **Erişilebilirlik:** İlk Tab ile "İçeriğe geç" bağlantısı; her sayfada tek `h1`; Playwright + axe ile WCAG 2.2 AA taraması (iki tema, masaüstü ve mobil).
+- **Durum:** İstemci arayüz durumu Zustand'da (`src/stores/ui.ts`).
+
+### Dil ve adresler (ADR-021)
+
+- `tr` varsayılan ve öneksiz (`/models/explore`), `en` önekli (`/en/models/explore`).
+- Tarayıcı diline göre otomatik yönlendirme yok. Dil, üst çubuktaki seçiciyle değişir. Kalıcı tercih Ayarlar sayfasıyla gelecek (TD-005).
+- Tüm metinler `src/i18n/messages/{tr,en}.json`'da. Anahtarlar `tr.json`'dan tiplenir; iki dosyanın anahtar ve yer tutucu eşliği test edilir.
+
 ## 5. Sayfa Haritası
 
 | Grup | Sayfa | Route | Faz |
@@ -130,6 +144,8 @@ Uygulama: presetler `src/lib/design/motion.ts`'te (`transitions`, `pageVariants`
 | Sistem | Donanım İzleme | `/system/hardware` | 01 |
 | | İş Kuyruğu | `/system/jobs` | 02 |
 | | API ve Entegrasyonlar | `/system/api` | 07 |
-| | Ayarlar | `/settings` | 01 |
+| | Ayarlar | `/settings` | 02 |
 
 Fazı gelmemiş sayfalar route olarak vardır ancak açıkça **"Geliştirme aşamasında — Phase NN"** boş durum ekranı gösterir; sahte veri veya işlevsiz buton içermez.
+
+Faz bilgisinin tek kaynağı `src/components/layout/nav.ts`'teki `pages` kaydıdır. Ayarlar sayfası, backend ayar uçları gerektirdiği ve Phase 01'de buna ayrılmış bir spike olmadığı için Phase 02'ye alındı (Spike 01.09). Dil ve tema bu sırada üst çubuktan değiştirilebiliyor.

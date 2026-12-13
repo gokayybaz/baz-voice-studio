@@ -19,7 +19,7 @@ Mimari: [docs/architecture/frontend.md](../docs/architecture/frontend.md)
 
 ## Komutlar
 
-Repo kökünden: `make web-dev`, `make web-build`, `make web-check`. Bu dizinden:
+Repo kökünden: `make web-dev`, `make web-build`, `make web-check`, `make web-e2e`. Bu dizinden:
 
 | Komut                          | Açıklama                                                         |
 | ------------------------------ | ---------------------------------------------------------------- |
@@ -31,26 +31,54 @@ Repo kökünden: `make web-dev`, `make web-build`, `make web-check`. Bu dizinden
 | `pnpm test` / `test:watch`     | Vitest                                                           |
 | `pnpm check`                   | typecheck + lint + format kontrolü + test                        |
 | `pnpm api:generate`            | `contracts/openapi.yaml` → `src/lib/api/schema.gen.ts`           |
+| `pnpm test:e2e`                | Playwright (önce `pnpm build`; port 3419'da `next start`)        |
 
 ## Yapı
 
 ```
 src/
 ├── app/
-│   ├── design/       # /design — token ve bileşen vitrini (geliştirici sayfası)
-│   └── globals.css   # Design token'ları (koyu/açık)
+│   ├── [locale]/
+│   │   ├── layout.tsx          # <html lang>, sağlayıcılar
+│   │   ├── (studio)/           # Uygulama kabuğu içindeki tüm sayfalar
+│   │   │   ├── layout.tsx      # AppShell
+│   │   │   ├── page.tsx        # Genel Bakış
+│   │   │   ├── <route>/page.tsx  # Yer tutucular: placeholderRoute("<anahtar>")
+│   │   │   ├── [...rest]/      # Tanımsız adres → 404
+│   │   │   └── not-found.tsx
+│   │   └── design/             # /design — token ve bileşen vitrini (kabuk dışı)
+│   └── globals.css             # Design token'ları (koyu/açık)
 ├── components/
+│   ├── layout/       # AppShell, kenar çubuğu, üst çubuk, sağ panel, nav.ts (sayfa kaydı)
 │   ├── ui/           # shadcn bileşenleri
 │   ├── feedback/     # StatusBadge, EmptyState, ErrorState
 │   ├── data/         # Metric
 │   └── providers/    # Tema ve hareket sağlayıcıları
-└── lib/
-    ├── api/          # Tipli API istemcisi (openapi-fetch) + üretilmiş sözleşme tipleri
-    ├── design/       # Kontrast ölçümü ve Motion presetleri
-    └── utils.ts
+├── features/         # Özellik bileşenleri (ör. overview)
+├── hooks/            # useMediaQuery, useMounted
+├── i18n/             # routing, request (next/root-params), navigation, messages/{tr,en}.json
+├── stores/           # Zustand (ui: kenar çubuğu, çekmece, sağ panel)
+├── lib/
+│   ├── api/          # Tipli API istemcisi (openapi-fetch) + üretilmiş sözleşme tipleri
+│   ├── design/       # Kontrast ölçümü ve Motion presetleri
+│   └── utils.ts
+└── proxy.ts          # next-intl: / → /tr yeniden yazımı, /en önekli
+e2e/                  # Playwright testleri
 ```
 
-Feature klasörleri (`features/`), i18n (`i18n/`) ve store'lar ilgili spike'larda eklenecek.
+## Yeni sayfa eklemek
+
+1. `src/components/layout/nav.ts`: `PageKey`, `pages` (faz) ve gerekiyorsa `navGroups`.
+2. `src/i18n/messages/tr.json` ve `en.json`: `pages.<anahtar>.title` / `description`.
+3. `src/app/[locale]/(studio)/<adres>/page.tsx`. Özellik hazır değilse `placeholderRoute("<anahtar>")`.
+
+`nav.test.ts` her menü öğesinin bir route dosyası olduğunu, `messages.test.ts` iki dilin eşleştiğini denetler.
+
+## Dil
+
+- Türkçe varsayılan ve öneksiz, İngilizce `/en` önekli. Tarayıcı diline göre yönlendirme yok (ADR-021).
+- Kullanıcıya görünen her metin çeviri dosyasından gelir. Olmayan bir anahtar derleme hatası verir.
+- Sunucu bileşenlerinde `params` okumayın; dil `next/root-params` ile gelir. `params` okumak sayfanın statik üretilmesini engeller.
 
 ## API istemcisi
 

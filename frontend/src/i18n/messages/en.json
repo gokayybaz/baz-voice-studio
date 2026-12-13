@@ -1,0 +1,141 @@
+{
+  "app": {
+    "name": "BAZ Voice Studio",
+    "tagline": "Your Voice. Your Studio. Your AI.",
+    "description": "Local AI voice production platform."
+  },
+  "nav": {
+    "label": "Main navigation",
+    "groups": {
+      "workspace": "Workspace",
+      "studio": "Voice Studio",
+      "tools": "Audio Tools",
+      "models": "AI Models",
+      "system": "System"
+    }
+  },
+  "shell": {
+    "skipToContent": "Skip to content",
+    "openMenu": "Open menu",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "openInspector": "Open side panel",
+    "closeInspector": "Close side panel",
+    "inspector": "Details",
+    "themeToDark": "Switch to dark theme",
+    "themeToLight": "Switch to light theme",
+    "language": "Language",
+    "version": "Version {version}",
+    "close": "Close",
+    "breadcrumb": "Breadcrumb"
+  },
+  "placeholder": {
+    "badge": "In development",
+    "title": "This page will be built in {phase}",
+    "phase": "Phase {phase, number, ::00}",
+    "spike": "Spike {spike}",
+    "note": "There is no working feature on this screen yet. Nothing unfinished is presented as finished."
+  },
+  "overview": {
+    "phaseBadge": "Phase 01 · Foundation — in development",
+    "principlesHeading": "Core principles",
+    "localTitle": "Local First",
+    "localDescription": "Every model runs on your own computer, with MPS and MLX support for Apple Silicon.",
+    "privacyTitle": "Privacy First",
+    "privacyDescription": "Your recordings and voice profiles never leave your device. Cloud is off by default.",
+    "modularTitle": "Modular AI",
+    "modularDescription": "Each model sits behind its own adapter. One model failing does not stop the platform.",
+    "dashboardNote": "The overview dashboard (system status, recent jobs, active model) arrives in Spike 01.11."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The address does not exist or may have moved.",
+    "back": "Back to Overview"
+  },
+  "pages": {
+    "overview": {
+      "title": "Overview",
+      "description": "System status, recent jobs and the active model."
+    },
+    "projects": {
+      "title": "Projects",
+      "description": "Organise voice productions into projects."
+    },
+    "projectDetail": {
+      "title": "Project",
+      "description": "A project's voices, scripts and outputs."
+    },
+    "history": {
+      "title": "History",
+      "description": "History of every generation and job."
+    },
+    "voiceClone": {
+      "title": "Voice Cloning",
+      "description": "Create a new voice profile from your recordings, step by step."
+    },
+    "tts": {
+      "title": "Text to Speech",
+      "description": "Turn text into speech with the voice you choose."
+    },
+    "voices": {
+      "title": "Voice Library",
+      "description": "Manage your cloned and built-in voices."
+    },
+    "voiceDetail": {
+      "title": "Voice Profile",
+      "description": "A voice's samples, settings and the projects using it."
+    },
+    "voiceConversion": {
+      "title": "Voice Conversion",
+      "description": "Convert a recording into another voice's timbre."
+    },
+    "audioEditor": {
+      "title": "Audio Editor",
+      "description": "Cut, join and edit on the waveform."
+    },
+    "stt": {
+      "title": "Speech to Text",
+      "description": "Transcribe recordings with timestamps."
+    },
+    "enhance": {
+      "title": "Audio Enhancement",
+      "description": "Noise reduction and loudness correction."
+    },
+    "analysis": {
+      "title": "Audio Analysis",
+      "description": "Spectrum, loudness and quality measurements."
+    },
+    "modelsExplore": {
+      "title": "Model Explorer",
+      "description": "Discover models with verified licences and Turkish support."
+    },
+    "modelsInstalled": {
+      "title": "Installed Models",
+      "description": "Models on your computer and their status."
+    },
+    "modelsManager": {
+      "title": "Model Manager",
+      "description": "Load, unload and manage model memory."
+    },
+    "benchmarks": {
+      "title": "Benchmark Lab",
+      "description": "Compare models by measuring them on this computer."
+    },
+    "hardware": {
+      "title": "Hardware Monitor",
+      "description": "CPU, memory and accelerator usage; service status."
+    },
+    "jobs": {
+      "title": "Job Queue",
+      "description": "Running, queued and finished jobs."
+    },
+    "api": {
+      "title": "API & Integrations",
+      "description": "Local API access and optional integrations."
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Language, theme, storage and privacy settings."
+    }
+  }
+}

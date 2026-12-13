@@ -12,7 +12,7 @@ SQLC_IMAGE := sqlc/sqlc:1.31.1
 OAPI_CODEGEN := go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 COMPOSE    := docker compose --env-file $(if $(wildcard .env),.env,.env.example)
 
-.PHONY: help doctor setup test-repo test install web-dev web-build web-check \
+.PHONY: help doctor setup test-repo test install web-dev web-build web-check web-e2e \
 	api-dev api-build api-test api-check engine-dev engine-test engine-check \
 	infra-up infra-down infra-logs infra-ps migrate migrate-down migrate-status \
 	db-generate db-check test-integration test-all contracts-generate contracts-check
@@ -44,6 +44,9 @@ web-build: ## Web arayüzünün production build'ini alır
 
 web-check: ## Web: typecheck + lint + format kontrolü + unit testler
 	pnpm --filter @baz/frontend check
+
+web-e2e: web-build ## Web: production build + Playwright uçtan uca testleri (gezinme, dil, a11y)
+	pnpm --filter @baz/frontend test:e2e
 
 # ── API (Go) ─────────────────────────────────────────────────
 
@@ -124,7 +127,7 @@ engine-check: ## Engine: ruff lint + format kontrolü + mypy (strict) + testler
 
 test: test-repo contracts-check web-check api-check engine-check ## Birim testleri ve statik kontroller (Docker gerektirmez)
 
-test-all: test db-check test-integration ## test + sqlc tutarlılığı + PostgreSQL entegrasyon testleri
+test-all: test db-check test-integration web-e2e ## test + sqlc tutarlılığı + entegrasyon testleri + uçtan uca testler
 
 # Aşağıdaki hedefler ilgili spike'larda eklenecek:
 #   dev        → frontend, backend, ai-engine birlikte

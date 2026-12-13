@@ -10,12 +10,16 @@ import {
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
+import { useMounted } from "@/hooks/use-mounted";
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const { resolvedTheme = "dark" } = useTheme();
+  // Hidrasyona kadar sunucuyla aynı (varsayılan koyu) tema.
+  const mounted = useMounted();
 
   return (
     <Sonner
-      theme={resolvedTheme as ToasterProps["theme"]}
+      theme={(mounted ? resolvedTheme : "dark") as ToasterProps["theme"]}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

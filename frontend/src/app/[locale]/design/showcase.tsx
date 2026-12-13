@@ -31,6 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useMounted } from "@/hooks/use-mounted";
 import { listItemVariants, listVariants } from "@/lib/design/motion";
 
 const colorTokens = [
@@ -78,7 +79,8 @@ function Section({
 export function DesignShowcase() {
   const { resolvedTheme, setTheme } = useTheme();
   const [retrying, setRetrying] = useState(false);
-  const isDark = resolvedTheme !== "light";
+  const mounted = useMounted();
+  const isDark = !mounted || resolvedTheme !== "light";
 
   return (
     <main className="mx-auto w-full max-w-5xl space-y-12 px-6 py-12">

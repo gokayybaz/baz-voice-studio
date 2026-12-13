@@ -48,6 +48,7 @@ for f in .env .env.local backend/.env ai-engine/.env.production frontend/.env.lo
          downloads/model.safetensors.part server.key \
          frontend/node_modules/x/index.js frontend/.next/build.js \
          ai-engine/.venv/bin/python ai-engine/.venv/pyvenv.cfg ai-engine/__pycache__/a.pyc ai-engine/.pytest_cache/v ai-engine/.mypy_cache/x backend/bin/baz-server backend/server.test \
+         frontend/test-results/run/trace.zip frontend/playwright-report/index.html \
          .DS_Store app.log; do
   check must_ignore "$f"
 done
@@ -56,7 +57,7 @@ echo "İzlenmesi gerekenler"
 for f in .env.example frontend/.env.example contracts/openapi.yaml contracts/engine.openapi.yaml contracts/env.schema.json \
          backend/internal/contracts/apigen/apigen.gen.go backend/internal/engine/enginegen/enginegen.gen.go frontend/src/lib/api/schema.gen.ts \
          ai-engine/tests/fixtures/synthetic/sine_440hz.wav \
-         frontend/src/app/page.tsx backend/cmd/server/main.go ai-engine/app/main.py \
+         'frontend/src/app/[locale]/(studio)/page.tsx' frontend/src/i18n/messages/tr.json frontend/playwright.config.ts backend/cmd/server/main.go ai-engine/app/main.py \
          registry/catalog/anka-tts.yaml contracts/openapi.yaml \
          backend/go.mod backend/go.sum backend/.golangci.yml \
          ai-engine/pyproject.toml ai-engine/uv.lock ai-engine/.python-version \

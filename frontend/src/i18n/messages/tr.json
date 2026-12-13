@@ -1,0 +1,141 @@
+{
+  "app": {
+    "name": "BAZ Voice Studio",
+    "tagline": "Your Voice. Your Studio. Your AI.",
+    "description": "Yerel AI ses prodüksiyon platformu."
+  },
+  "nav": {
+    "label": "Ana gezinme",
+    "groups": {
+      "workspace": "Çalışma Alanı",
+      "studio": "Ses Stüdyosu",
+      "tools": "Ses Araçları",
+      "models": "AI Modelleri",
+      "system": "Sistem"
+    }
+  },
+  "shell": {
+    "skipToContent": "İçeriğe geç",
+    "openMenu": "Menüyü aç",
+    "collapseSidebar": "Kenar çubuğunu daralt",
+    "expandSidebar": "Kenar çubuğunu genişlet",
+    "openInspector": "Sağ paneli aç",
+    "closeInspector": "Sağ paneli kapat",
+    "inspector": "Ayrıntılar",
+    "themeToDark": "Koyu temaya geç",
+    "themeToLight": "Açık temaya geç",
+    "language": "Dil",
+    "version": "Sürüm {version}",
+    "close": "Kapat",
+    "breadcrumb": "Konum"
+  },
+  "placeholder": {
+    "badge": "Geliştirme aşamasında",
+    "title": "Bu sayfa {phase} kapsamında geliştirilecek",
+    "phase": "Phase {phase, number, ::00}",
+    "spike": "Spike {spike}",
+    "note": "Bu ekranda henüz çalışan bir özellik yok. Hazır olmayan bir şey hazırmış gibi gösterilmez."
+  },
+  "overview": {
+    "phaseBadge": "Phase 01 · Foundation — geliştirme aşamasında",
+    "principlesHeading": "Temel ilkeler",
+    "localTitle": "Local First",
+    "localDescription": "Tüm modeller kendi bilgisayarınızda çalışır. Apple Silicon için MPS ve MLX desteği.",
+    "privacyTitle": "Privacy First",
+    "privacyDescription": "Ses kayıtlarınız ve ses profilleriniz cihazınızdan çıkmaz. Cloud varsayılan olarak kapalı.",
+    "modularTitle": "Modular AI",
+    "modularDescription": "Her model bağımsız bir adapter arkasında. Bir modelin sorunu platformu durdurmaz.",
+    "dashboardNote": "Genel bakış panosu (sistem durumu, son işler, aktif model) Spike 01.11'de eklenecek."
+  },
+  "notFound": {
+    "title": "Sayfa bulunamadı",
+    "description": "Aradığınız adres mevcut değil veya taşınmış olabilir.",
+    "back": "Genel Bakış'a dön"
+  },
+  "pages": {
+    "overview": {
+      "title": "Genel Bakış",
+      "description": "Sistem durumu, son işler ve aktif model."
+    },
+    "projects": {
+      "title": "Projeler",
+      "description": "Ses üretimlerini projeler altında düzenleme."
+    },
+    "projectDetail": {
+      "title": "Proje",
+      "description": "Bir projenin sesleri, metinleri ve çıktıları."
+    },
+    "history": {
+      "title": "Geçmiş",
+      "description": "Tüm üretimlerin ve işlerin geçmişi."
+    },
+    "voiceClone": {
+      "title": "Ses Klonlama",
+      "description": "Kayıtlarınızdan adım adım yeni bir ses profili oluşturma."
+    },
+    "tts": {
+      "title": "Metinden Sese",
+      "description": "Seçtiğiniz sesle metni konuşmaya çevirme."
+    },
+    "voices": {
+      "title": "Ses Kütüphanesi",
+      "description": "Klonlanmış ve hazır seslerinizi yönetme."
+    },
+    "voiceDetail": {
+      "title": "Ses Profili",
+      "description": "Bir sesin örnekleri, ayarları ve kullanıldığı projeler."
+    },
+    "voiceConversion": {
+      "title": "Ses Dönüştürme",
+      "description": "Bir kaydı başka bir sesin tınısına dönüştürme."
+    },
+    "audioEditor": {
+      "title": "Ses Editörü",
+      "description": "Dalga formu üzerinde kesme, birleştirme ve düzenleme."
+    },
+    "stt": {
+      "title": "Konuşmadan Metne",
+      "description": "Kayıtları zaman damgalı metne çevirme."
+    },
+    "enhance": {
+      "title": "Ses İyileştirme",
+      "description": "Gürültü azaltma ve ses seviyesi düzeltme."
+    },
+    "analysis": {
+      "title": "Ses Analizi",
+      "description": "Spektrum, ses yüksekliği ve kalite ölçümleri."
+    },
+    "modelsExplore": {
+      "title": "Model Kaşifi",
+      "description": "Lisansı ve Türkçe desteği doğrulanmış modelleri keşfetme."
+    },
+    "modelsInstalled": {
+      "title": "Kurulu Modeller",
+      "description": "Bilgisayarınızdaki modeller ve durumları."
+    },
+    "modelsManager": {
+      "title": "Model Yöneticisi",
+      "description": "Modelleri yükleme, kaldırma ve bellek yönetimi."
+    },
+    "benchmarks": {
+      "title": "Benchmark Lab",
+      "description": "Modelleri bu bilgisayarda ölçerek karşılaştırma."
+    },
+    "hardware": {
+      "title": "Donanım İzleme",
+      "description": "İşlemci, bellek ve hızlandırıcı kullanımı; servis durumları."
+    },
+    "jobs": {
+      "title": "İş Kuyruğu",
+      "description": "Çalışan, bekleyen ve tamamlanan işler."
+    },
+    "api": {
+      "title": "API ve Entegrasyonlar",
+      "description": "Yerel API erişimi ve isteğe bağlı entegrasyonlar."
+    },
+    "settings": {
+      "title": "Ayarlar",
+      "description": "Dil, tema, depolama ve gizlilik ayarları."
+    }
+  }
+}

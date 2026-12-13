@@ -143,3 +143,19 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - Animasyon kütüphanesi `motion` (MIT). Presetler tek dosyada; `reducedMotion="user"` ve CSS medya sorgusu hareketi azalt tercihine uyar.
   - Tema `next-themes` ile `<html class>` üzerinden; varsayılan koyu, sistem teması izlenmez (dark-first).
 - **Sonuç:** Açık tema renkleri belgedekinden biraz koyu. Bir rengi değiştiren, kontrast testini geçmek zorunda. Build artık ağ erişimi gerektirmiyor.
+
+## ADR-021 — Dil adresleri, `next/root-params` ve uygulama kabuğu
+
+- **Durum:** Kabul edildi (Spike 01.09)
+- **Bağlam:**
+  - next-intl ile iki dil (tr, en) gerekiyor. Proje Next 16'nın `cacheComponents` modunu kullanıyor; sayfaların statik üretilebilmesi için istek başlığı okunmamalı.
+  - next-intl'in `setRequestLocale` API'si eskimiş; kendi sağlayıcısı bu modda yine istek başlığına düşüyor ve build başarısız oluyordu.
+  - Varsayılan dile geçişte next-intl `/tr/...` adresine gidip sunucu yönlendirmesine güveniyor. İstemci yönlendiricisi statik sayfayı önbellekten açtığı için adres `/tr/...` kalıyordu (Playwright ile her seferinde tekrarlandı).
+- **Karar:**
+  - Adresler: `localePrefix: "as-needed"`. Türkçe öneksiz; böylece belgelenen sayfa haritası adresleri aynen geçerli. İngilizce `/en` önekli.
+  - `localeDetection: false`: Türkçe öncelikli üründe tarayıcı dili Türkçeyi geçersiz kılmaz.
+  - Dil, kök segmentten `next/root-params` ile okunur (`src/i18n/request.ts`). Hiçbir sayfa istek başlığına bakmaz; sabit sayfalar tamamen statik, `[id]` içerenler kısmi ön üretimli.
+  - Dil değiştirici hedef adresi kendisi hesaplar (`localizedPath`) ve doğrudan oraya gider.
+  - Adresi okuyan kabuk parçaları (etkin menü öğesi, konum, dil seçici) `<Suspense>` içindedir; adresi build sırasında bilinmeyen sayfalarda önce işaretsiz çizilir.
+  - İstemci arayüz durumu Zustand'da; yalnızca kenar çubuğu daraltma tercihi kalıcıdır.
+- **Sonuç:** Build ağ ve istek verisi olmadan tüm sayfaları üretiyor. Dil tercihi şimdilik kalıcı değil: yeni bir sekmede `/` her zaman Türkçe açılır (TD-005).
