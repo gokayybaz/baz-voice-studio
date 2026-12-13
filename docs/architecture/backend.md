@@ -18,15 +18,25 @@
 
 ## 2. Süreç Modları
 
-Tek binary, iki mod:
+Tek binary, birden fazla mod:
 
 ```
-baz-server api      # HTTP API + SSE
-baz-server worker   # Asynq worker (indirme, kurulum, üretim, benchmark işleri)
-baz-server migrate  # Migration çalıştırma
+baz-server api      # HTTP API + SSE (01.03'te uygulandı)
+baz-server version  # Sürüm bilgisi (01.03'te uygulandı)
+baz-server worker   # Asynq worker — 01.06
+baz-server migrate  # Migration çalıştırma — 01.05
 ```
 
 Geliştirmede `api` modu worker'ı aynı süreçte de başlatabilir (`BAZ_EMBEDDED_WORKER=true`).
+
+### HTTP katmanı (01.03'te uygulandı)
+
+- Middleware sırası: `RequestID → AccessLog → Recoverer → SecurityHeaders → CORS`. Recoverer AccessLog'un içinde olduğu için panic'ler de 500 olarak loglanır.
+- `X-Request-ID`: istemcinin gönderdiği değer yalnızca `[A-Za-z0-9._-]{1,64}` ise kullanılır, aksi halde 128-bit rastgele ID üretilir.
+- Bilinmeyen route ve metotlar standart hata zarfıyla döner (`NOT_FOUND`, `METHOD_NOT_ALLOWED`).
+- `http.Server`: `ReadHeaderTimeout` 5 sn, `IdleTimeout` 120 sn. `ReadTimeout`/`WriteTimeout` bilinçli olarak ayarlanmaz — büyük ses yüklemeleri ve uzun ömürlü SSE akışları route bazlı kontrol gerektirir.
+- Graceful shutdown: SIGINT/SIGTERM sonrası açık istekler `BAZ_API_SHUTDOWN_TIMEOUT` kadar beklenir.
+- Health: kontroller eşzamanlı ve her biri 2 sn zaman aşımıyla çalışır. Kritik kontrol hatası → `down` (503), kritik olmayan → `degraded` (200).
 
 ## 3. Modül Yapısı
 

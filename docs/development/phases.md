@@ -35,7 +35,7 @@ flowchart TD
 
 1. `make doctor` gerekli tüm araçları doğrular.
 2. `make infra-up` ile PostgreSQL ve Redis sağlıklı başlar; migration'lar uygulanır.
-3. `make dev` ile frontend (3000), backend (8080), ai-engine (8090) başlar.
+3. `make dev` ile frontend (3410), backend (8410), ai-engine (8420) başlar.
 4. `GET /api/v1/system/health` DB, Redis ve AI engine durumunu **gerçek** kontrollerle döner.
 5. `GET /api/v1/system/resources` ve SSE akışı gerçek CPU/RAM/disk verisi verir; ölçülemeyen değerler `null` + "ölçülemiyor" olarak gösterilir.
 6. AI engine `GET /v1/health` gerçek cihaz tespiti yapar (M4 Pro'da `mps: true`, `cuda: false`).

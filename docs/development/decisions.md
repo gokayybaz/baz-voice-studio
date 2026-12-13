@@ -60,3 +60,15 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
 
 - **Bağlam:** Sistemde 3.9 (eski), uv ile 3.12/3.13 mevcut. PyTorch ve ses kütüphanelerinin en geniş desteği 3.11–3.12'de.
 - **Karar:** Orkestratör 3.12. Runtime'lar model gereksinimine göre 3.11 veya 3.12 kullanabilir (uv otomatik indirir).
+
+## ADR-012 — Çakışmayan port düzeni
+
+- **Bağlam:** Geliştirme makinesinde başka projeler yaygın portları kullanıyor (3000 Next.js, 5432 PostgreSQL, 8080 bir Docker servisi). Yaygın portlar seçilirse kurulum ilk günden çakışır.
+- **Karar:** BAZ Voice Studio kendine ait bir port düzeni kullanır: web **3410**, Go API **8410**, AI engine **8420**, PostgreSQL **5442** (host → konteyner 5432), Redis **6389** (host → konteyner 6379). Hepsi yalnızca `127.0.0.1`/`localhost` üzerinde dinler ve `.env` ile değiştirilebilir.
+- **Sonuç:** Diğer yerel projelerle birlikte çalışabilir. `.env.example`'ın geçerli bir yapılandırma ürettiği bir Go testiyle sürekli doğrulanır.
+
+## ADR-013 — Backend yapılandırması: ortam değişkenleri + kendi .env ayrıştırıcımız
+
+- **Bağlam:** `.env.example` satır içi yorumlar içeriyor (`KEY=value   # açıklama`). Makefile `include` bu yorumları ve sondaki boşlukları değere katar; ek bir dotenv kütüphanesi ise davranışı gizler.
+- **Karar:** `caarlos0/env` ile tip güvenli okuma; `.env` için küçük, test edilmiş bir ayrıştırıcı (`internal/config/dotenv.go`). Gerçek ortam değişkenleri her zaman `.env`'den önceliklidir. Doğrulama tüm hataları tek seferde döndürür; geçersiz yapılandırmada sunucu başlamaz.
+- **Sonuç:** Tek bir ortam dosyası hem Go hem diğer servisler için kullanılabilir; `.env` dosyası olmadan da varsayılanlarla çalışır.

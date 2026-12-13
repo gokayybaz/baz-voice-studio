@@ -22,7 +22,7 @@ Repo kökünden: `make web-dev`, `make web-build`, `make web-check`. Bu dizinden
 
 | Komut                          | Açıklama                                                         |
 | ------------------------------ | ---------------------------------------------------------------- |
-| `pnpm dev`                     | Geliştirme sunucusu — http://localhost:3000 (yalnızca localhost) |
+| `pnpm dev`                     | Geliştirme sunucusu — http://localhost:3410 (yalnızca localhost) |
 | `pnpm build`                   | Production build                                                 |
 | `pnpm typecheck`               | Route tiplerini üretir + `tsc --noEmit`                          |
 | `pnpm lint`                    | ESLint (uyarı da hata sayılır)                                   |

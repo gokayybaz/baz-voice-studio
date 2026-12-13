@@ -47,7 +47,7 @@ for f in .env .env.local backend/.env ai-engine/.env.production \
          weights.pt model.pth model.ckpt pytorch_model.bin model.onnx model.gguf \
          downloads/model.safetensors.part server.key \
          frontend/node_modules/x/index.js frontend/.next/build.js \
-         ai-engine/.venv/bin/python ai-engine/__pycache__/a.pyc backend/bin/baz-server \
+         ai-engine/.venv/bin/python ai-engine/__pycache__/a.pyc backend/bin/baz-server backend/server.test \
          .DS_Store app.log; do
   check must_ignore "$f"
 done
@@ -55,7 +55,8 @@ done
 echo "İzlenmesi gerekenler"
 for f in .env.example ai-engine/tests/fixtures/synthetic/sine_440hz.wav \
          frontend/src/app/page.tsx backend/cmd/server/main.go ai-engine/app/main.py \
-         registry/catalog/anka-tts.yaml contracts/openapi.yaml; do
+         registry/catalog/anka-tts.yaml contracts/openapi.yaml \
+         backend/go.mod backend/go.sum backend/.golangci.yml; do
   check must_track "$f"
 done
 

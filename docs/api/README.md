@@ -1,6 +1,6 @@
 # API Sözleşme Taslağı
 
-Public API: `http://127.0.0.1:8080/api/v1` — kesin sözleşme Spike 01.07'de `contracts/openapi.yaml` olarak oluşturulacak; aşağıdaki liste taslaktır. Yanıt ve hata formatı için bkz. [backend.md](../architecture/backend.md#4-standart-api-yanıt-formatı).
+Public API: `http://127.0.0.1:8410/api/v1` — kesin sözleşme Spike 01.07'de `contracts/openapi.yaml` olarak oluşturulacak; aşağıdaki liste taslaktır. Yanıt ve hata formatı için bkz. [backend.md](../architecture/backend.md#4-standart-api-yanıt-formatı).
 
 Uzun işlemler `202 Accepted` + `{ "data": { "job_id": "..." } }` döner; ilerleme `GET /api/v1/events` (SSE) üzerinden yayınlanır.
 
@@ -82,7 +82,7 @@ Uzun işlemler `202 Accepted` + `{ "data": { "job_id": "..." } }` döner; ilerle
 
 ## Dahili Engine API (backend ↔ ai-engine)
 
-`http://127.0.0.1:8090/v1` — `Authorization: Bearer $BAZ_ENGINE_TOKEN`
+`http://127.0.0.1:8420/v1` — `Authorization: Bearer $BAZ_ENGINE_TOKEN`
 
 | Metot | Yol | Açıklama |
 |-------|-----|----------|

@@ -6,10 +6,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Eklendi
 
+- **Spike 01.03 — Go Backend Bootstrap:** Go modüler monolit iskeleti (chi), `.env` destekli ve doğrulamalı yapılandırma, slog, standart yanıt/hata zarfları, RequestID/AccessLog/Recoverer/SecurityHeaders/CORS middleware'leri, `GET /api/v1/system/health`, graceful shutdown, golangci-lint, `make api-*` komutları.
 - **Spike 01.02 — Next.js Application Setup:** Next.js 16.5 (App Router, Turbopack), TypeScript strict, Tailwind CSS 4, shadcn/ui (Radix), ESLint + Prettier, Vitest + React Testing Library, Türkçe başlangıç sayfası, `make web-dev/web-build/web-check`.
 - **Spike 01.01 — Monorepo Initialization:** monorepo klasör yapısı (`frontend/`, `backend/`, `ai-engine/`, `contracts/`, `registry/`, `infra/`, `scripts/`, `docs/`), pnpm workspace, `.gitignore` (secret, ses kaydı ve model ağırlığı korumaları), `.gitattributes`, `.editorconfig`, `.env.example`, `Makefile`, `scripts/doctor.sh` ortam kontrolü, `scripts/test-repo.sh` repo bütünlük testleri.
 - Mimari dokümantasyon: sistem mimarisi, modüller arası iletişim, ER diyagramı, API sözleşme taslağı, AI engine adapter tasarımı, model yaşam döngüsü, design system, sayfa haritası, ADR-001…011, Phase 01 spike planı.
 
 ### Değişti
 
+- Varsayılan portlar çakışmayan bir düzene taşındı: web 3410, API 8410, AI engine 8420, PostgreSQL 5442, Redis 6389 (ADR-012).
 - Minimum Node.js sürümü 22'den 24.15'e yükseltildi (Vitest 5 / jsdom 31 gereksinimi).

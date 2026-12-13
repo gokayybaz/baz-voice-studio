@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname localhost --port 3000",
+    "dev": "next dev --hostname localhost --port 3410",
     "build": "next build",
-    "start": "next start --hostname localhost --port 3000",
+    "start": "next start --hostname localhost --port 3410",
     "typegen": "next typegen",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint --max-warnings=0",

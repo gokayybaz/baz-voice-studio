@@ -1,0 +1,103 @@
+// Package app wires configuration, dependencies and the HTTP server together.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/config"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/middleware"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/apierror"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/httpx"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/version"
+)
+
+// App is the API application.
+type App struct {
+	cfg    config.Config
+	logger *slog.Logger
+	server *http.Server
+}
+
+// New builds the application and its HTTP handler.
+func New(cfg config.Config, logger *slog.Logger) *App {
+	health := system.NewService(version.Version, version.Commit, time.Now())
+
+	a := &App{cfg: cfg, logger: logger}
+	a.server = &http.Server{
+		Handler:           a.router(health),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		// ReadTimeout/WriteTimeout are intentionally unset: large audio
+		// uploads and long-lived SSE streams need per-route control.
+		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
+	}
+	return a
+}
+
+// Handler returns the root HTTP handler (useful for tests).
+func (a *App) Handler() http.Handler { return a.server.Handler }
+
+func (a *App) router(health *system.Service) http.Handler {
+	r := chi.NewRouter()
+	r.Use(
+		middleware.RequestID,
+		middleware.AccessLog(a.logger),
+		middleware.Recoverer(a.logger),
+		middleware.SecurityHeaders,
+		middleware.CORS(a.cfg.API.WebOrigins),
+	)
+
+	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteError(w, r, a.logger, apierror.NotFound("İstenen kaynak bulunamadı."))
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteError(w, r, a.logger, apierror.New(http.StatusMethodNotAllowed,
+			apierror.CodeMethodNotAllowed, "Bu kaynak için HTTP metodu desteklenmiyor."))
+	})
+
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Route("/system", system.NewHandler(health, a.logger).Routes)
+	})
+	return r
+}
+
+// Run serves on ln until ctx is cancelled, then shuts down gracefully within
+// the configured timeout.
+func (a *App) Run(ctx context.Context, ln net.Listener) error {
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- a.server.Serve(ln)
+	}()
+
+	select {
+	case err := <-serveErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return fmt.Errorf("HTTP sunucusu durdu: %w", err)
+	case <-ctx.Done():
+	}
+
+	a.logger.InfoContext(ctx, "kapatma sinyali alındı, açık istekler bekleniyor",
+		slog.Duration("timeout", a.cfg.API.ShutdownTimeout))
+
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.cfg.API.ShutdownTimeout)
+	defer cancel()
+	if err := a.server.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("sunucu zamanında kapatılamadı: %w", err)
+	}
+	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("HTTP sunucusu durdu: %w", err)
+	}
+	a.logger.InfoContext(shutdownCtx, "API kapatıldı")
+	return nil
+}

@@ -97,10 +97,10 @@ Kurallar:
 
 | Servis | İmaj | Port (yalnızca 127.0.0.1) | Not |
 |--------|------|---------------------------|-----|
-| `postgres` | `postgres:17-alpine` | 5432 | Named volume `baz_pg_data` |
-| `redis` | `redis:7-alpine` | 6379 | AOF açık |
-| `backend` (profil: `full`) | `infra/docker/backend.Dockerfile` | 8080 | Opsiyonel |
-| `frontend` (profil: `full`) | `infra/docker/frontend.Dockerfile` | 3000 | Opsiyonel |
+| `postgres` | `postgres:17-alpine` | 5442 → 5432 | Named volume `baz_pg_data` |
+| `redis` | `redis:7-alpine` | 6389 → 6379 | AOF açık |
+| `backend` (profil: `full`) | `infra/docker/backend.Dockerfile` | 8410 | Opsiyonel |
+| `frontend` (profil: `full`) | `infra/docker/frontend.Dockerfile` | 3410 | Opsiyonel |
 
 AI engine macOS'ta Docker'a konmaz (bkz. ADR-003).
 
@@ -109,7 +109,7 @@ AI engine macOS'ta Docker'a konmaz (bkz. ADR-003).
 | Konu | Uygulama |
 |------|----------|
 | Ağ | Tüm servisler `127.0.0.1`'e bağlanır; `0.0.0.0` yalnızca açık ayarla |
-| CORS | Yalnızca `BAZ_WEB_ORIGIN` (varsayılan `http://localhost:3000`) |
+| CORS | Yalnızca `BAZ_WEB_ORIGIN` (varsayılan `http://localhost:3410`) |
 | Kimlik doğrulama | Yerel tek kullanıcı; ilk açılışta oluşturulan kullanıcı + HttpOnly session cookie. Yerel API entegrasyonları için kapsamlı (scoped) API anahtarları |
 | Backend ↔ Engine | Paylaşılan rastgele token (`BAZ_ENGINE_TOKEN`), engine yalnızca localhost |
 | Dosya yükleme | Uzantı + magic-byte doğrulaması, boyut limiti, rastgele dosya adı, ffprobe ile içerik doğrulama |

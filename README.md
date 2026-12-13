@@ -43,7 +43,27 @@ pnpm install
 make web-dev
 ```
 
-Ardından http://localhost:3000 adresini açın. Backend ve AI engine komutları ilgili spike'larda eklenecektir.
+Ardından http://localhost:3410 adresini açın.
+
+Go API'yi başlatmak için:
+
+```bash
+make api-dev
+```
+
+Sağlık kontrolü: http://127.0.0.1:8410/api/v1/system/health — AI engine komutları ilgili spike'ta eklenecektir.
+
+### Portlar
+
+| Servis | Port |
+|--------|------|
+| Web arayüzü | 3410 |
+| Go API | 8410 |
+| AI engine | 8420 |
+| PostgreSQL (Docker) | 5442 |
+| Redis (Docker) | 6389 |
+
+Tüm servisler yalnızca `127.0.0.1`/`localhost` üzerinde dinler.
 
 ## Dokümantasyon
 

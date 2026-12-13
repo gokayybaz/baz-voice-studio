@@ -8,7 +8,7 @@ Durumlar: ⬜ Bekliyor · 🟦 Devam ediyor · ✅ Tamamlandı · ⛔ Bloke
 |----|-------|-------------------|---------------|------------|-------|
 | 01.01 | Monorepo Initialization | Klasör yapısı, pnpm workspace, `.gitignore`/`.gitattributes`/`.editorconfig`, Makefile, `.env.example`, `scripts/doctor.sh`, kök dokümanlar, git init | `make doctor` çalışır; hassas/büyük dosya türleri git tarafından yok sayılır | — | ✅ |
 | 01.02 | Next.js Application Setup | Next.js + TS strict + Tailwind v4 + shadcn/ui + ESLint + Prettier + Vitest, başlangıç sayfası | `typecheck`, `lint`, `test`, `build` yeşil | 01.01 | ✅ |
-| 01.03 | Go Backend Bootstrap | Go modülü, Chi, config, slog, standart yanıt/hata paketi, `/system/health` (yalnızca süreç), graceful shutdown, golangci-lint | `go test ./...`, `go vet`, lint, health endpoint 200 | 01.01 | ⬜ |
+| 01.03 | Go Backend Bootstrap | Go modülü, Chi, config, slog, standart yanıt/hata paketi, `/system/health` (yalnızca süreç), graceful shutdown, golangci-lint | `go test ./...`, `go vet`, lint, health endpoint 200 | 01.01 | ✅ |
 | 01.04 | Python AI Engine Bootstrap | uv projesi, FastAPI, config, structlog, `device_manager` (gerçek tespit), `/v1/health`, ruff + mypy + pytest | pytest yeşil, M4 Pro'da `mps: true, cuda: false` | 01.01 | ⬜ |
 | 01.05 | PostgreSQL Integration | docker-compose (postgres), pgxpool, goose, ilk migration (users, settings, system_events), sqlc, health'e DB kontrolü | Migration up/down, entegrasyon testi | 01.03 | ⬜ |
 | 01.06 | Redis Integration | Redis compose servisi, Asynq client/server, örnek `system:ping` task, Redis Pub/Sub event bus | Task enqueue→işleme testi, health'e Redis | 01.05 | ⬜ |
