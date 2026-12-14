@@ -1,9 +1,9 @@
 # Proje Durumu — BAZ Voice Studio
 
 **Son güncelleme:** 2026-12-13
-**Aktif faz:** Phase 01 — Foundation
+**Aktif faz:** Phase 02 — Model Infrastructure (başlamadı)
 **Aktif spike:** —
-**Sıradaki spike:** 01.12 — Phase 01 Closure
+**Sıradaki spike:** 02.01 — Registry şeması + YAML katalog senkronu
 
 ## Phase 01 — Foundation
 
@@ -19,20 +19,24 @@
 | 01.08 | Design System | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `1668d55` | kontrast AA 17/17 ✔ · web 47/47 ✔ · ağsız build ✔ · tarayıcı: koyu/açık, dialog, odak, 375 px ✔ | 01.09 |
 | 01.09 | Application Shell | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `6044cd1` | web 154/154 ✔ · Playwright 14/14 (gezinme, dil, tema, klavye, axe WCAG 2.2 AA, mobil) ✔ · statik build 75 sayfa ✔ · tarayıcı ✔ | 01.10 |
 | 01.10 | Health & System Monitoring | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `5c2c54b` | Go 100/100 (sysmon, sözleşme, SSE, kapanış) ✔ · web 227/227 ✔ · Playwright 18/18 ✔ · canlı: M4 Pro ölçüm + SSE + engine MPS ✔ · API kesintisi/toparlanma ✔ | 01.11 |
-| 01.11 | Overview Dashboard Foundation | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | bu commit (`git log --grep "Spike 01.11"`) | Go 102/102 ✔ · web 260/260 ✔ · Playwright 21/21 (×5) ✔ · canlı: gerçek API + engine, koyu/açık, tr/en, 375 px ✔ | 01.12 |
-| 01.12 | Phase 01 Closure | ⬜ Bekliyor | — | — | — | — | Phase 02 |
+| 01.11 | Overview Dashboard Foundation | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `805f3c1` | Go 102/102 ✔ · web 260/260 ✔ · Playwright 21/21 (×5) ✔ · canlı: gerçek API + engine, koyu/açık, tr/en, 375 px ✔ | 01.12 |
+| 01.12 | Phase 01 Closure | ✅ Tamamlandı | 2026-12-13 | 2026-12-14 | bu commit (`git log --grep "Spike 01.12"`) | GitHub Actions 7 iş · `make smoke` (gerçek yığın) ✔ · `make dev` ✔ · `make test` ✔ · Playwright 21/21 ✔ | Phase 02 |
 
 ## Fazlar
 
 | Faz | Ad | Durum |
 |-----|----|-------|
-| 01 | Foundation | 🟦 Devam ediyor (11/12) |
+| 01 | Foundation | ✅ Tamamlandı (12/12) — [rapor](docs/reports/phase-01.md) |
 | 02 | Model Infrastructure | ⬜ |
 | 03 | Voice Cloning | ⬜ |
 | 04 | TTS Studio | ⬜ |
 | 05 | Audio Tools | ⬜ |
 | 06 | Benchmark Lab | ⬜ |
 | 07 | Production Readiness | ⬜ |
+
+## CI
+
+- GitHub Actions: `.github/workflows/ci.yml` (repo, web, e2e, api, engine, integration, smoke). İlk çalıştırmanın sonucu: [spike-01.12 raporu](docs/reports/spike-01.12.md).
 
 ## Git
 

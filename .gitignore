@@ -58,6 +58,7 @@ next-env.d.ts
 coverage/
 playwright-report/
 test-results/
+.smoke-logs/
 blob-report/
 
 # Go

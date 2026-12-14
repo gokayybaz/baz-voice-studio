@@ -4,8 +4,8 @@ import { expect, type Page, test as base } from "@playwright/test";
 import { mockApi } from "./api-mock";
 
 type Fixtures = {
-  /** API taklidi: ok (varsayılan) veya down. */
-  apiMode: "ok" | "down";
+  /** API taklidi: ok (varsayılan), down, ya da live (taklit yok; smoke testi). */
+  apiMode: "ok" | "down" | "live";
   consoleErrors: string[];
 };
 
@@ -18,7 +18,7 @@ export const test = base.extend<Fixtures>({
   apiMode: ["ok", { option: true }],
   consoleErrors: [
     async ({ page, apiMode }, use) => {
-      await mockApi(page, apiMode);
+      if (apiMode !== "live") await mockApi(page, apiMode);
       const errors: string[] = [];
       page.on("console", (msg) => {
         if (msg.type() === "error") errors.push(`${msg.text()} @ ${page.url()}`);

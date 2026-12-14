@@ -1,0 +1,43 @@
+name: BAZ araç zinciri
+description: Node + pnpm, Go ve uv kurulumu (önbellekli). İhtiyaç duyulmayanlar kapatılabilir.
+inputs:
+  node:
+    description: Node.js 24 + pnpm kur ve pnpm bağımlılıklarını yükle
+    default: "true"
+  go:
+    description: Go'yu backend/go.mod'daki sürümle kur
+    default: "false"
+  uv:
+    description: uv kur ve AI engine ortamını hazırla
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - if: inputs.node == 'true'
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (sürüm: package.json packageManager)
+      with:
+        cache: true
+    - if: inputs.node == 'true'
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "24"
+        package-manager-cache: false
+    - if: inputs.node == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - if: inputs.go == 'true'
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: backend/go.mod
+        cache-dependency-path: backend/go.sum
+
+    - if: inputs.uv == 'true'
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: true
+        cache-dependency-glob: ai-engine/uv.lock
+    - if: inputs.uv == 'true'
+      shell: bash
+      working-directory: ai-engine
+      run: uv sync --frozen

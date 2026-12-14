@@ -12,7 +12,7 @@ SQLC_IMAGE := sqlc/sqlc:1.31.1
 OAPI_CODEGEN := go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 COMPOSE    := docker compose --env-file $(if $(wildcard .env),.env,.env.example)
 
-.PHONY: help doctor setup test-repo test install web-dev web-build web-check web-e2e \
+.PHONY: help doctor setup dev test-repo test install web-dev web-build web-check web-e2e smoke \
 	api-dev api-build api-test api-check engine-dev engine-test engine-check \
 	infra-up infra-down infra-logs infra-ps migrate migrate-down migrate-status \
 	db-generate db-check test-integration test-all contracts-generate contracts-check
@@ -35,6 +35,9 @@ install: ## Tüm bağımlılıkları kurar (pnpm workspace + AI engine uv ortam�
 	cd ai-engine && uv sync --frozen
 
 # ── Web (Next.js) ────────────────────────────────────────────
+
+dev: ## Tüm servisleri birlikte başlatır: altyapı + engine (8420) + API (8410) + web (3410)
+	@bash scripts/dev.sh
 
 web-dev: ## Web arayüzünü geliştirme modunda başlatır (http://localhost:3410)
 	pnpm --filter @baz/frontend dev
@@ -94,6 +97,9 @@ db-generate: ## SQL sorgularından Go kodunu üretir (sqlc, Docker ile)
 db-check: ## Üretilmiş sqlc kodunun güncel olduğunu doğrular
 	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) diff
 	docker run --rm -v "$(CURDIR)/backend":/src -w /src $(SQLC_IMAGE) vet
+
+smoke: ## Gerçek yığın smoke testi: altyapı + API + engine + web, Playwright (önce: make setup)
+	@bash scripts/smoke.sh
 
 test-integration: ## PostgreSQL ve Redis entegrasyon testleri (önce: make infra-up)
 	cd backend && BAZ_REQUIRE_DB_TESTS=1 go test -race -count=1 ./internal/database/... ./internal/queue/...

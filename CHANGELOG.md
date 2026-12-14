@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Eklendi
 
+- **Spike 01.12 — Phase 01 Closure:** GitHub Actions CI (7 iş, action'lar SHA'ya sabit), gerçek yığın smoke testi (`make smoke`: PostgreSQL, Redis, API, engine, web + Playwright, taklit yok), tüm servisleri birlikte başlatan `make dev`, Phase 01 kapanış raporu.
 - **Spike 01.11 — Overview Dashboard Foundation:** Genel Bakış panosu (sistem ve servis durumu, engine cihazı, canlı kaynaklar, son etkinlik, hızlı işlemler, kütüphane), kalıcı sistem olay kaydı için `GET /api/v1/system/activity`, sayfa kaydından türetilen hızlı işlemler (`isPageReady`).
 - **Spike 01.10 — Health & System Monitoring:** gopsutil ile gerçek CPU, bellek, takas, disk ölçümü ve macOS bellek baskısı (`GET /api/v1/system/resources`), AI engine durumu ve cihazları (`GET /api/v1/system/engine`), `GET /api/v1/events` SSE akışı (canlı ölçüm + olay veriyolu), ölçülemeyen değerler için `null` + neden politikası, TanStack Query, Donanım İzleme sayfası, kenar çubuğu sistem durumu alanı.
 - **Spike 01.09 — Application Shell:** gruplu ve daraltılabilir kenar çubuğu (mobilde çekmece), üst çubuk (konum, dil, tema), sağ panel altyapısı, next-intl ile Türkçe/İngilizce (`/en` önekli), sayfa haritasındaki tüm adresler ve "Geliştirme aşamasında — Phase NN" ekranları, yerelleştirilmiş 404, "İçeriğe geç" bağlantısı, Playwright uçtan uca testleri (gezinme, dil, tema, klavye, axe WCAG 2.2 AA, mobil, konsol hatası), `make web-e2e`.

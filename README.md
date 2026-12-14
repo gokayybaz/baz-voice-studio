@@ -8,7 +8,7 @@ BAZ Voice Studio, tamamen kendi bilgisayarınızda çalışan bir **yerel AI ses
 
 Ses kayıtlarınız ve ses profilleriniz bilgisayarınızdan çıkmaz. Cloud entegrasyonları varsayılan olarak kapalıdır.
 
-> ⚠️ **Durum:** Erken geliştirme aşaması — Phase 01 (Foundation). Güncel ilerleme için [PROJECT_STATUS.md](PROJECT_STATUS.md).
+> ⚠️ **Durum:** Erken geliştirme aşaması. Phase 01 (Foundation) tamamlandı; sıradaki Phase 02 (Model Infrastructure). Henüz model indirme, ses klonlama veya TTS yok. Güncel ilerleme için [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Bileşenler
 
@@ -38,7 +38,13 @@ make install    # JS ve Python bağımlılıkları
 make infra-up   # PostgreSQL ve Redis (Docker)
 ```
 
-Web arayüzünü başlatmak için:
+Tüm servisleri tek komutla başlatmak için (altyapı + engine + API + web; Ctrl+C ile durur):
+
+```bash
+make dev
+```
+
+Servisleri tek tek başlatmak da mümkündür. Web arayüzü için:
 
 ```bash
 pnpm install
@@ -64,6 +70,16 @@ make engine-dev
 ```
 
 Engine yalnızca backend tarafından, `BAZ_ENGINE_TOKEN` ile çağrılır.
+
+### Testler
+
+```bash
+make test          # birim testleri ve statik kontroller (Docker gerektirmez)
+make test-all      # + sqlc tutarlılığı, entegrasyon ve uçtan uca testler
+make smoke         # gerçek yığın: altyapı + API + engine + web, tarayıcıda (önce: make setup)
+```
+
+Her push ve pull request'te GitHub Actions aynı `make` hedeflerini çalıştırır ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 ### Portlar
 
