@@ -63,7 +63,13 @@ test("Donanım İzleme ölçümleri ve engine cihazlarını gösterir", async ({
 
   const engine = card(page, "AI Engine");
   await expect(engine.getByText(tr.system.engine.preferred)).toBeVisible();
-  await expect(engine.getByText("cpu", { exact: true })).toBeVisible();
+  // CPU her platformda kullanılabilir. Linux'ta aynı zamanda tercih edilen cihazdır
+  // ("cpu" rozette de geçer), bu yüzden cihaz listesindeki öğe aranır.
+  const cpuBackend = engine
+    .getByRole("listitem")
+    .filter({ has: page.getByText("cpu", { exact: true }) });
+  await expect(cpuBackend).toHaveCount(1);
+  await expect(cpuBackend).toContainText(tr.system.engine.available);
 
   // GPU: ya ölçülmüş bir değer ya da "Ölçülemiyor" + neden — boş değil.
   const gpu = card(page, "GPU");
