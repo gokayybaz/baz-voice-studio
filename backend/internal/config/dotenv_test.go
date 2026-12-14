@@ -16,6 +16,8 @@ export BAZ_API_PORT=8410
 QUOTED="değer # yorum değil"
 SINGLE='tek tırnak'
 EMPTY=
+EMPTY_COMMENTED=                        # boş değer, satır içi yorum
+HASH_FIRST=#değer
 HASH_IN_VALUE=abc#def
 URL=postgres://u:p@127.0.0.1:5442/db?sslmode=disable
 SPACED = boşluklu
@@ -26,15 +28,17 @@ SPACED = boşluklu
 	}
 
 	want := map[string]string{
-		"BAZ_ENV":       "development",
-		"BAZ_LOG_LEVEL": "INFO",
-		"BAZ_API_PORT":  "8410",
-		"QUOTED":        "değer # yorum değil",
-		"SINGLE":        "tek tırnak",
-		"EMPTY":         "",
-		"HASH_IN_VALUE": "abc#def",
-		"URL":           "postgres://u:p@127.0.0.1:5442/db?sslmode=disable",
-		"SPACED":        "boşluklu",
+		"BAZ_ENV":         "development",
+		"BAZ_LOG_LEVEL":   "INFO",
+		"BAZ_API_PORT":    "8410",
+		"QUOTED":          "değer # yorum değil",
+		"SINGLE":          "tek tırnak",
+		"EMPTY":           "",
+		"EMPTY_COMMENTED": "",
+		"HASH_FIRST":      "#değer",
+		"HASH_IN_VALUE":   "abc#def",
+		"URL":             "postgres://u:p@127.0.0.1:5442/db?sslmode=disable",
+		"SPACED":          "boşluklu",
 	}
 	if len(got) != len(want) {
 		t.Errorf("anahtar sayısı = %d, want %d: %v", len(got), len(want), got)

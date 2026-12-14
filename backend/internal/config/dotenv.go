@@ -38,7 +38,13 @@ func ParseDotEnv(r io.Reader) (map[string]string, error) {
 			return nil, fmt.Errorf("satır %d: geçersiz biçim, KEY=value bekleniyordu", lineNo)
 		}
 
-		value, err := parseValue(strings.TrimSpace(raw))
+		// KEY=   # yorum → boş değer: başta boşluktan sonra gelen '#' bir yorumdur
+		// (shell, docker compose ve python-dotenv ile aynı).
+		trimmed := strings.TrimSpace(raw)
+		if strings.HasPrefix(trimmed, "#") && trimmed != raw {
+			trimmed = ""
+		}
+		value, err := parseValue(trimmed)
 		if err != nil {
 			return nil, fmt.Errorf("satır %d (%s): %w", lineNo, key, err)
 		}

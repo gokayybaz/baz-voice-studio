@@ -81,6 +81,12 @@
 
 ## Sorunlar ve kararlar
 
+- **CI'da smoke kırıldı ([49206591023](https://github.com/gokayybaz/baz-voice-studio/actions/runs/49206591023), 6/7):**
+  - Belirti: API 60 saniyede ayağa kalkmadı.
+  - Neden: 01.03'ten beri duran bir `.env` ayrıştırıcı hatası. `KEY=   # yorum` satırında değer önce kırpılıyor, `#` başa geliyor ve yorum tanınmıyordu. Yorum metni değer sanılıyordu.
+  - Ortaya çıkışı: `.env.example`'daki ilk boş ve yorumlu değişken `BAZ_REGISTRY_DIR` oldu. CI `.env`'i `.env.example`'dan ürettiği için API "BAZ_REGISTRY_DIR bir dizin değil" diyerek başlamadı. Yereldeki `.env` daha eskiydi ve bu satırı içermiyordu; bu yüzden yerel smoke geçti.
+  - Düzeltme: Başta boşluktan sonra gelen `#` yorum sayılıyor (shell, docker compose ve python-dotenv ile aynı davranış). Teste iki durum eklendi; düzeltme geri alınınca test kırılıyor.
+- **CI günlük artefaktı boştu:** `upload-artifact` gizli dizinleri (`.smoke-logs`) varsayılan olarak atlıyor; bu yüzden 01.12'den beri smoke günlükleri hiç yüklenmiyordu. `include-hidden-files: true` eklendi.
 - **Testlerin geçmesi yetmez:** Geçersiz girdi testlerinin hepsi ilk denemede geçti. Her durumun doğru nedenle reddedildiği tek tek kontrol edildi, ardından iki bilinçli bozma ile testlerin gerçek hataları yakaladığı gösterildi.
 - **Migration sayısı:** Mevcut migration testi sürüm sayısını 1 olarak sabit yazmıştı; yeni migration ile kırıldı ve 2'ye güncellendi.
 - **Şema hata mesajları İngilizce:** Mesajlar JSON Schema kütüphanesinden İngilizce geliyor ("şema:" önekiyle). Dosya ve alan yolu Türkçe bağlamla verildiği için geliştirici açısından anlaşılır. Bu mesajlar yalnızca katalog düzenleyen geliştiriciye görünüyor, kullanıcı arayüzünde görünmüyor.

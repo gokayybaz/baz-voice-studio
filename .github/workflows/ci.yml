@@ -126,5 +126,7 @@ jobs:
             frontend/test-results/
             .smoke-logs/
           retention-days: 7
+          # .smoke-logs gizli bir dizin; upload-artifact onu varsayılan olarak atlar.
+          include-hidden-files: true
       - if: always()
         run: make infra-down
