@@ -34,6 +34,27 @@ test("API sözleşmedeki uçları gerçek veriyle yanıtlar", async ({ request }
   expect((await request.get(`${API}/system/activity?limit=0`)).status()).toBe(400);
 });
 
+test("Model kataloğu açılışta senkronlanmış ve filtrelenebilir", async ({ request }) => {
+  type Summary = { key: string; task: string };
+  const keys = async (query: string) => {
+    const res = await request.get(`${API}/models${query}`);
+    expect(res.status()).toBe(200);
+    return ((await res.json()).data as Summary[]).map((m) => m.key);
+  };
+
+  // Repodaki katalog (registry/catalog) — taklit yok, gerçek senkron sonucu.
+  expect(await keys("")).toEqual(["whisper-large-v3-turbo", "xtts-v2"]);
+  expect(await keys("?task=stt")).toEqual(["whisper-large-v3-turbo"]);
+  expect(await keys("?language=tr&language_support=official")).toHaveLength(2);
+  // Hiçbir model BAZ'da test edilmedi: cihaz filtresi "uyumlu" model uydurmaz.
+  expect(await keys("?device=mps")).toEqual([]);
+
+  const xtts = (await (await request.get(`${API}/models/xtts-v2`)).json()).data;
+  expect(xtts.license.commercial_use).toBe("not_allowed");
+  expect(xtts.versions[0].source.revision).toMatch(/^[0-9a-f]{40}$/);
+  expect((await request.get(`${API}/models/yok`)).status()).toBe(404);
+});
+
 test("Genel Bakış gerçek sistem verisini gösterir", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(tr.app.name);

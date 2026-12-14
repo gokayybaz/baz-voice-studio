@@ -33,6 +33,24 @@ func (e ActivityLevel) Valid() bool {
 	}
 }
 
+// Defines values for CatalogStatus.
+const (
+	CatalogActive  CatalogStatus = "active"
+	CatalogRemoved CatalogStatus = "removed"
+)
+
+// Valid indicates whether the value is a known member of the CatalogStatus enum.
+func (e CatalogStatus) Valid() bool {
+	switch e {
+	case CatalogActive:
+		return true
+	case CatalogRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckResultError.
 const (
 	CheckErrorFailed  CheckResultError = "kontrol başarısız"
@@ -69,6 +87,51 @@ func (e CheckResultStatus) Valid() bool {
 	}
 }
 
+// Defines values for CommercialUse.
+const (
+	Allowed    CommercialUse = "allowed"
+	NotAllowed CommercialUse = "not_allowed"
+	Unknown    CommercialUse = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the CommercialUse enum.
+func (e CommercialUse) Valid() bool {
+	switch e {
+	case Allowed:
+		return true
+	case NotAllowed:
+		return true
+	case Unknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ComputeDevice.
+const (
+	ComputeCPU  ComputeDevice = "cpu"
+	ComputeCUDA ComputeDevice = "cuda"
+	ComputeMLX  ComputeDevice = "mlx"
+	ComputeMPS  ComputeDevice = "mps"
+)
+
+// Valid indicates whether the value is a known member of the ComputeDevice enum.
+func (e ComputeDevice) Valid() bool {
+	switch e {
+	case ComputeCPU:
+		return true
+	case ComputeCUDA:
+		return true
+	case ComputeMLX:
+		return true
+	case ComputeMPS:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeviceBackend.
 const (
 	DeviceCPU  DeviceBackend = "cpu"
@@ -87,6 +150,30 @@ func (e DeviceBackend) Valid() bool {
 	case DeviceMLX:
 		return true
 	case DeviceMPS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeviceStatus.
+const (
+	Claimed     DeviceStatus = "claimed"
+	Unsupported DeviceStatus = "unsupported"
+	Untested    DeviceStatus = "untested"
+	Verified    DeviceStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the DeviceStatus enum.
+func (e DeviceStatus) Valid() bool {
+	switch e {
+	case Claimed:
+		return true
+	case Unsupported:
+		return true
+	case Untested:
+		return true
+	case Verified:
 		return true
 	default:
 		return false
@@ -153,6 +240,30 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for LanguageSupport.
+const (
+	Community    LanguageSupport = "community"
+	Experimental LanguageSupport = "experimental"
+	Official     LanguageSupport = "official"
+	Unverified   LanguageSupport = "unverified"
+)
+
+// Valid indicates whether the value is a known member of the LanguageSupport enum.
+func (e LanguageSupport) Valid() bool {
+	switch e {
+	case Community:
+		return true
+	case Experimental:
+		return true
+	case Official:
+		return true
+	case Unverified:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemoryPressure.
 const (
 	MemoryPressureCritical MemoryPressure = "critical"
@@ -168,6 +279,51 @@ func (e MemoryPressure) Valid() bool {
 	case MemoryPressureNormal:
 		return true
 	case MemoryPressureWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelTask.
+const (
+	TaskEnhancement     ModelTask = "enhancement"
+	TaskSTT             ModelTask = "stt"
+	TaskSeparation      ModelTask = "separation"
+	TaskTTS             ModelTask = "tts"
+	TaskVAD             ModelTask = "vad"
+	TaskVoiceConversion ModelTask = "voice_conversion"
+)
+
+// Valid indicates whether the value is a known member of the ModelTask enum.
+func (e ModelTask) Valid() bool {
+	switch e {
+	case TaskEnhancement:
+		return true
+	case TaskSTT:
+		return true
+	case TaskSeparation:
+		return true
+	case TaskTTS:
+		return true
+	case TaskVAD:
+		return true
+	case TaskVoiceConversion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelVersionSourceType.
+const (
+	Huggingface ModelVersionSourceType = "huggingface"
+)
+
+// Valid indicates whether the value is a known member of the ModelVersionSourceType enum.
+func (e ModelVersionSourceType) Valid() bool {
+	switch e {
+	case Huggingface:
 		return true
 	default:
 		return false
@@ -198,6 +354,9 @@ type ActivityResponse struct {
 	Meta Meta            `json:"meta"`
 }
 
+// CatalogStatus defines model for CatalogStatus.
+type CatalogStatus string
+
 // CheckResult defines model for CheckResult.
 type CheckResult struct {
 	// Critical Başarısız olursa servis `down` sayılır
@@ -222,6 +381,18 @@ type CheckResultError string
 // CheckResultStatus defines model for CheckResult.Status.
 type CheckResultStatus string
 
+// ClaimSource Bilginin alındığı yer ve kontrol tarihi
+type ClaimSource struct {
+	CheckedAt openapi_types.Date `json:"checked_at"`
+	Url       string             `json:"url"`
+}
+
+// CommercialUse defines model for CommercialUse.
+type CommercialUse string
+
+// ComputeDevice defines model for ComputeDevice.
+type ComputeDevice string
+
 // CpuStats defines model for CpuStats.
 type CpuStats struct {
 	LoadAverage   *LoadAverage `json:"load_average"`
@@ -235,6 +406,10 @@ type CpuStats struct {
 
 // DeviceBackend defines model for DeviceBackend.
 type DeviceBackend string
+
+// DeviceStatus verified: BAZ'da bu cihazda test edildi · claimed: model yazarı destekliyor diyor ·
+// untested: bilgi yok · unsupported: çalışmadığı biliniyor
+type DeviceStatus string
 
 // DiskStats defines model for DiskStats.
 type DiskStats struct {
@@ -346,11 +521,21 @@ type HealthResponse struct {
 // HealthStatus defines model for HealthStatus.
 type HealthStatus string
 
+// LanguageSupport official: model yazarının kartında listeleniyor · community: üçüncü taraf ince ayarı ·
+// experimental: çalışabilir ama yazar listelemiyor · unverified: iddia var, kaynak doğrulanmadı
+type LanguageSupport string
+
 // LoadAverage defines model for LoadAverage.
 type LoadAverage struct {
 	Fifteen float64 `json:"fifteen"`
 	Five    float64 `json:"five"`
 	One     float64 `json:"one"`
+}
+
+// LocalizedText defines model for LocalizedText.
+type LocalizedText struct {
+	En string `json:"en"`
+	Tr string `json:"tr"`
 }
 
 // MemoryPressure İşletim sisteminin bildirdiği bellek baskısı (macOS `kern.memorystatus_vm_pressure_level`)
@@ -373,6 +558,146 @@ type MemoryStats struct {
 // Meta defines model for Meta.
 type Meta struct {
 	RequestId string `json:"request_id"`
+}
+
+// ModelDetail defines model for ModelDetail.
+type ModelDetail struct {
+	// CatalogFile registry/catalog içindeki dosya adı
+	CatalogFile   string        `json:"catalog_file"`
+	CatalogStatus CatalogStatus `json:"catalog_status"`
+	Description   LocalizedText `json:"description"`
+	Homepage      *string       `json:"homepage,omitempty"`
+	Key           string        `json:"key"`
+	License       ModelLicense  `json:"license"`
+	Name          string        `json:"name"`
+	Provider      string        `json:"provider"`
+
+	// SyncedAt Kaydın katalogla son eşitlendiği an
+	SyncedAt time.Time `json:"synced_at"`
+	Task     ModelTask `json:"task"`
+
+	// Versions Bütün sürümler (kaldırılmışlar dahil), sürüm adına göre sıralı
+	Versions []ModelVersionDetail `json:"versions"`
+}
+
+// ModelDetailResponse defines model for ModelDetailResponse.
+type ModelDetailResponse struct {
+	Data ModelDetail `json:"data"`
+	Meta Meta        `json:"meta"`
+}
+
+// ModelDevices defines model for ModelDevices.
+type ModelDevices struct {
+	// Cpu verified: BAZ'da bu cihazda test edildi · claimed: model yazarı destekliyor diyor ·
+	// untested: bilgi yok · unsupported: çalışmadığı biliniyor
+	Cpu DeviceStatus `json:"cpu"`
+
+	// Cuda verified: BAZ'da bu cihazda test edildi · claimed: model yazarı destekliyor diyor ·
+	// untested: bilgi yok · unsupported: çalışmadığı biliniyor
+	Cuda DeviceStatus `json:"cuda"`
+
+	// Mlx verified: BAZ'da bu cihazda test edildi · claimed: model yazarı destekliyor diyor ·
+	// untested: bilgi yok · unsupported: çalışmadığı biliniyor
+	Mlx DeviceStatus `json:"mlx"`
+
+	// Mps verified: BAZ'da bu cihazda test edildi · claimed: model yazarı destekliyor diyor ·
+	// untested: bilgi yok · unsupported: çalışmadığı biliniyor
+	Mps DeviceStatus `json:"mps"`
+}
+
+// ModelFile defines model for ModelFile.
+type ModelFile struct {
+	Path      string  `json:"path"`
+	Sha256    *string `json:"sha256,omitempty"`
+	SizeBytes int64   `json:"size_bytes"`
+}
+
+// ModelLanguage defines model for ModelLanguage.
+type ModelLanguage struct {
+	Code string `json:"code"`
+
+	// Support official: model yazarının kartında listeleniyor · community: üçüncü taraf ince ayarı ·
+	// experimental: çalışabilir ama yazar listelemiyor · unverified: iddia var, kaynak doğrulanmadı
+	Support LanguageSupport `json:"support"`
+}
+
+// ModelLicense defines model for ModelLicense.
+type ModelLicense struct {
+	CommercialUse CommercialUse `json:"commercial_use"`
+
+	// Id SPDX kimliği ya da `LicenseRef-<ad>`
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Source Bilginin alındığı yer ve kontrol tarihi
+	Source ClaimSource `json:"source"`
+	Url    string      `json:"url"`
+}
+
+// ModelListResponse defines model for ModelListResponse.
+type ModelListResponse struct {
+	Data []ModelSummary `json:"data"`
+	Meta Meta           `json:"meta"`
+}
+
+// ModelSummary defines model for ModelSummary.
+type ModelSummary struct {
+	Description LocalizedText `json:"description"`
+	Key         string        `json:"key"`
+	License     ModelLicense  `json:"license"`
+	Name        string        `json:"name"`
+	Provider    string        `json:"provider"`
+	Task        ModelTask     `json:"task"`
+
+	// Versions Etkin sürümler
+	Versions []ModelVersionSummary `json:"versions"`
+}
+
+// ModelTask defines model for ModelTask.
+type ModelTask string
+
+// ModelVersionDetail defines model for ModelVersionDetail.
+type ModelVersionDetail struct {
+	Capabilities      []string        `json:"capabilities"`
+	CatalogStatus     CatalogStatus   `json:"catalog_status"`
+	Devices           ModelDevices    `json:"devices"`
+	DownloadSizeBytes int64           `json:"download_size_bytes"`
+	Files             []ModelFile     `json:"files"`
+	Languages         []ModelLanguage `json:"languages"`
+
+	// LanguagesSource Dil listesinin kaynağı; elle eklenmiş modellerde bulunmayabilir
+	LanguagesSource *ClaimSource       `json:"languages_source,omitempty"`
+	ParameterCount  *int64             `json:"parameter_count,omitempty"`
+	Runtime         string             `json:"runtime"`
+	Source          ModelVersionSource `json:"source"`
+	TrustRemoteCode bool               `json:"trust_remote_code"`
+	Version         string             `json:"version"`
+}
+
+// ModelVersionSource defines model for ModelVersionSource.
+type ModelVersionSource struct {
+	Repository string                 `json:"repository"`
+	Revision   string                 `json:"revision"`
+	Type       ModelVersionSourceType `json:"type"`
+}
+
+// ModelVersionSourceType defines model for ModelVersionSource.Type.
+type ModelVersionSourceType string
+
+// ModelVersionSummary defines model for ModelVersionSummary.
+type ModelVersionSummary struct {
+	Capabilities []string     `json:"capabilities"`
+	Devices      ModelDevices `json:"devices"`
+
+	// DownloadSizeBytes İndirilecek dosyaların toplam boyutu (katalogdaki boyutlardan; ölçüm değil)
+	DownloadSizeBytes int64           `json:"download_size_bytes"`
+	Languages         []ModelLanguage `json:"languages"`
+
+	// ParameterCount Katalogda belirtilmişse
+	ParameterCount  *int64 `json:"parameter_count,omitempty"`
+	Runtime         string `json:"runtime"`
+	TrustRemoteCode bool   `json:"trust_remote_code"`
+	Version         string `json:"version"`
 }
 
 // Resources defines model for Resources.
@@ -419,6 +744,29 @@ type UnavailableMetric struct {
 
 // Error defines model for Error.
 type Error = ErrorResponse
+
+// ListModelsParams defines parameters for ListModels.
+type ListModelsParams struct {
+	Task *ModelTask `form:"task,omitempty" json:"task,omitempty"`
+
+	// Language Desteklenen dil (BCP 47, küçük harf; ör. `tr`)
+	Language *string `form:"language,omitempty" json:"language,omitempty"`
+
+	// LanguageSupport `language` için kabul edilen destek seviyeleri, virgülle ayrılmış.
+	// Varsayılan: hepsi. Yalnızca `language` ile birlikte kullanılabilir.
+	LanguageSupport *[]LanguageSupport `form:"language_support,omitempty" json:"language_support,omitempty"`
+
+	// Device Hesaplama cihazı
+	Device *ComputeDevice `form:"device,omitempty" json:"device,omitempty"`
+
+	// DeviceStatus `device` için kabul edilen durumlar, virgülle ayrılmış. Varsayılan: `verified,claimed`
+	// (test edilmemiş bir model "uyumlu" diye listelenmez). Yalnızca `device` ile birlikte kullanılabilir.
+	DeviceStatus  *[]DeviceStatus `form:"device_status,omitempty" json:"device_status,omitempty"`
+	CommercialUse *CommercialUse  `form:"commercial_use,omitempty" json:"commercial_use,omitempty"`
+
+	// Q Anahtar, ad veya sağlayıcıda büyük/küçük harf duyarsız arama
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
 
 // ListSystemActivityParams defines parameters for ListSystemActivity.
 type ListSystemActivityParams struct {

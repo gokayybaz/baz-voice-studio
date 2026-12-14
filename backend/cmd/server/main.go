@@ -186,6 +186,7 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 		EngineInfo: engineClient,
 		Resources:  sampler,
 		Activity:   dbgen.New(pool),
+		Models:     dbgen.New(pool),
 		Events:     events.NewBus(rdb, "api", logger),
 	}
 	if cfg.Worker.Embedded {

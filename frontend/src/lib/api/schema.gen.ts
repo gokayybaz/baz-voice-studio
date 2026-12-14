@@ -92,6 +92,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Katalogdaki modeller (filtreli)
+         * @description Katalogda etkin olan modeller, ada göre sıralı. Katalogdan kaldırılmış modeller listelenmez.
+         *     Sürüm düzeyindeki filtreler (`language`, `device`) bir modeli, etkin sürümlerinden en az
+         *     biri koşulu sağlıyorsa döndürür; yanıtta modelin bütün etkin sürümleri yer alır.
+         *     Katalog elle düzenlenir ve küçüktür; sayfalama yoktur (ADR-025).
+         */
+        get: operations["listModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model ayrıntısı
+         * @description Tek bir modelin bütün bilgileri: kaynak depo ve commit, dosyalar, iddiaların kaynakları.
+         *     Katalogdan kaldırılmış modeller de döner (`catalog_status: removed`); ileride indirme ve
+         *     kurulum kayıtları bunlara bağlı olabilir. Kaldırılmış sürümler de durumlarıyla listelenir.
+         */
+        get: operations["getModel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -284,6 +329,141 @@ export interface components {
             data: components["schemas"]["ActivityEvent"][];
             meta: components["schemas"]["Meta"];
         };
+        /** @enum {string} */
+        ModelTask: "tts" | "stt" | "voice_conversion" | "enhancement" | "separation" | "vad";
+        /**
+         * @description official: model yazarının kartında listeleniyor · community: üçüncü taraf ince ayarı ·
+         *     experimental: çalışabilir ama yazar listelemiyor · unverified: iddia var, kaynak doğrulanmadı
+         * @enum {string}
+         */
+        LanguageSupport: "official" | "community" | "experimental" | "unverified";
+        /** @enum {string} */
+        ComputeDevice: "mps" | "mlx" | "cuda" | "cpu";
+        /**
+         * @description verified: BAZ'da bu cihazda test edildi · claimed: model yazarı destekliyor diyor ·
+         *     untested: bilgi yok · unsupported: çalışmadığı biliniyor
+         * @enum {string}
+         */
+        DeviceStatus: "verified" | "claimed" | "untested" | "unsupported";
+        /** @enum {string} */
+        CommercialUse: "allowed" | "not_allowed" | "unknown";
+        /** @enum {string} */
+        CatalogStatus: "active" | "removed";
+        /** @description Bilginin alındığı yer ve kontrol tarihi */
+        ClaimSource: {
+            /** Format: uri */
+            url: string;
+            /** Format: date */
+            checked_at: string;
+        };
+        LocalizedText: {
+            tr: string;
+            en: string;
+        };
+        ModelLicense: {
+            /** @description SPDX kimliği ya da `LicenseRef-<ad>` */
+            id: string;
+            name: string;
+            /** Format: uri */
+            url: string;
+            commercial_use: components["schemas"]["CommercialUse"];
+            source: components["schemas"]["ClaimSource"];
+        };
+        ModelLanguage: {
+            code: string;
+            support: components["schemas"]["LanguageSupport"];
+        };
+        ModelDevices: {
+            mps: components["schemas"]["DeviceStatus"];
+            mlx: components["schemas"]["DeviceStatus"];
+            cuda: components["schemas"]["DeviceStatus"];
+            cpu: components["schemas"]["DeviceStatus"];
+        };
+        ModelFile: {
+            path: string;
+            /** Format: int64 */
+            size_bytes: number;
+            sha256?: string;
+        };
+        ModelVersionSource: {
+            /** @enum {string} */
+            type: "huggingface";
+            repository: string;
+            revision: string;
+        };
+        ModelVersionSummary: {
+            version: string;
+            runtime: string;
+            languages: components["schemas"]["ModelLanguage"][];
+            devices: components["schemas"]["ModelDevices"];
+            capabilities: string[];
+            /**
+             * Format: int64
+             * @description İndirilecek dosyaların toplam boyutu (katalogdaki boyutlardan; ölçüm değil)
+             */
+            download_size_bytes: number;
+            /**
+             * Format: int64
+             * @description Katalogda belirtilmişse
+             */
+            parameter_count?: number;
+            trust_remote_code: boolean;
+        };
+        ModelVersionDetail: {
+            version: string;
+            catalog_status: components["schemas"]["CatalogStatus"];
+            source: components["schemas"]["ModelVersionSource"];
+            runtime: string;
+            languages: components["schemas"]["ModelLanguage"][];
+            /** @description Dil listesinin kaynağı; elle eklenmiş modellerde bulunmayabilir */
+            languages_source?: components["schemas"]["ClaimSource"];
+            devices: components["schemas"]["ModelDevices"];
+            capabilities: string[];
+            files: components["schemas"]["ModelFile"][];
+            /** Format: int64 */
+            download_size_bytes: number;
+            /** Format: int64 */
+            parameter_count?: number;
+            trust_remote_code: boolean;
+        };
+        ModelSummary: {
+            key: string;
+            name: string;
+            provider: string;
+            task: components["schemas"]["ModelTask"];
+            description: components["schemas"]["LocalizedText"];
+            license: components["schemas"]["ModelLicense"];
+            /** @description Etkin sürümler */
+            versions: components["schemas"]["ModelVersionSummary"][];
+        };
+        ModelDetail: {
+            key: string;
+            name: string;
+            provider: string;
+            task: components["schemas"]["ModelTask"];
+            description: components["schemas"]["LocalizedText"];
+            /** Format: uri */
+            homepage?: string;
+            license: components["schemas"]["ModelLicense"];
+            catalog_status: components["schemas"]["CatalogStatus"];
+            /** @description registry/catalog içindeki dosya adı */
+            catalog_file: string;
+            /**
+             * Format: date-time
+             * @description Kaydın katalogla son eşitlendiği an
+             */
+            synced_at: string;
+            /** @description Bütün sürümler (kaldırılmışlar dahil), sürüm adına göre sıralı */
+            versions: components["schemas"]["ModelVersionDetail"][];
+        };
+        ModelListResponse: {
+            data: components["schemas"]["ModelSummary"][];
+            meta: components["schemas"]["Meta"];
+        };
+        ModelDetailResponse: {
+            data: components["schemas"]["ModelDetail"];
+            meta: components["schemas"]["Meta"];
+        };
         ResourcesResponse: {
             data: components["schemas"]["Resources"];
             meta: components["schemas"]["Meta"];
@@ -458,6 +638,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EngineStatusResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listModels: {
+        parameters: {
+            query?: {
+                task?: components["schemas"]["ModelTask"];
+                /** @description Desteklenen dil (BCP 47, küçük harf; ör. `tr`) */
+                language?: string;
+                /**
+                 * @description `language` için kabul edilen destek seviyeleri, virgülle ayrılmış.
+                 *     Varsayılan: hepsi. Yalnızca `language` ile birlikte kullanılabilir.
+                 */
+                language_support?: components["schemas"]["LanguageSupport"][];
+                /** @description Hesaplama cihazı */
+                device?: components["schemas"]["ComputeDevice"];
+                /**
+                 * @description `device` için kabul edilen durumlar, virgülle ayrılmış. Varsayılan: `verified,claimed`
+                 *     (test edilmemiş bir model "uyumlu" diye listelenmez). Yalnızca `device` ile birlikte kullanılabilir.
+                 */
+                device_status?: components["schemas"]["DeviceStatus"][];
+                commercial_use?: components["schemas"]["CommercialUse"];
+                /** @description Anahtar, ad veya sağlayıcıda büyük/küçük harf duyarsız arama */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modeller */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelListResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Model */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDetailResponse"];
                 };
             };
             default: components["responses"]["Error"];

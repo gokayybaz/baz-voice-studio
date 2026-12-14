@@ -15,6 +15,7 @@ import (
 
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/config"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/middleware"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/models"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/apierror"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/httpx"
@@ -44,6 +45,9 @@ type Deps struct {
 	Activity system.ActivityLister
 	// Events forwards bus events to the SSE stream (*events.Bus). Optional.
 	Events system.EventSubscriber
+	// Models reads the model catalog for /models (*dbgen.Queries). Without it
+	// the routes are not mounted.
+	Models models.Store
 }
 
 // PingFunc adapts a function to Pinger.
@@ -117,6 +121,9 @@ func (a *App) router(health *system.Service) http.Handler {
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Route("/system", system.NewHandler(health, a.deps.Resources, a.deps.EngineInfo, a.logger).WithActivity(a.deps.Activity).Routes)
+		if a.deps.Models != nil {
+			r.Route("/models", models.NewHandler(a.deps.Models, a.logger).Routes)
+		}
 		if a.deps.Resources != nil {
 			r.Method(http.MethodGet, "/events",
 				system.NewStream(a.deps.Resources, a.deps.Events, a.logger, a.shuttingDown))

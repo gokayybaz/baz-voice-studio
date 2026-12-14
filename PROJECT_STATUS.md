@@ -3,7 +3,7 @@
 **Son güncelleme:** 2026-12-14
 **Aktif faz:** Phase 02 — Model Infrastructure
 **Aktif spike:** —
-**Sıradaki spike:** 02.02 — Model Explorer API (filtreler)
+**Sıradaki spike:** 02.03 — Model Explorer UI
 
 ## Phase 01 — Foundation
 
@@ -27,13 +27,14 @@
 | Spike | Ad | Durum | Başlangıç | Tamamlanma | Commit | Testler | Sonraki |
 |-------|----|-------|-----------|------------|--------|---------|---------|
 | 02.01 | Registry şeması + YAML katalog senkronu | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | `0d3e0f7`, `fc0d5d2` (`git log --grep "Spike 02.01"`) | GitHub Actions 7/7 ✔ (2. çalıştırma; 1.'si smoke'ta ❌) · registry birim 23/23 ✔ · DB senkron 4/4 (yaşam döngüsü, atomiklik, eşzamanlılık) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` ✔ · canlı: geçersiz katalogda API başlamadı ✔ | 02.02 |
+| 02.02 | Model Explorer API (filtreler) | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | bu commit (`git log --grep "Spike 02.02"`) | sözleşme testleri 6 ✔ · DB filtre testleri 18 durum + kaldırılan model ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 4/4 ✔ · canlı API ✔ | 02.03 |
 
 ## Fazlar
 
 | Faz | Ad | Durum |
 |-----|----|-------|
 | 01 | Foundation | ✅ Tamamlandı (12/12) — [rapor](docs/reports/phase-01.md) |
-| 02 | Model Infrastructure | 🔄 1/12 |
+| 02 | Model Infrastructure | 🔄 2/12 |
 | 03 | Voice Cloning | ⬜ |
 | 04 | TTS Studio | ⬜ |
 | 05 | Audio Tools | ⬜ |

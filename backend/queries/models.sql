@@ -77,3 +77,44 @@ FROM models m
 LEFT JOIN model_versions v ON v.model_id = m.id
 GROUP BY m.id
 ORDER BY m.model_key;
+
+-- name: ListCatalogModels :many
+-- Model Explorer listesi (ADR-025). Sürüm düzeyindeki filtreler: modelin en az
+-- bir etkin sürümü koşulu sağlamalı. q, çağıran tarafından LIKE için kaçışlanır.
+SELECT m.id, m.model_key, m.name, m.provider, m.task, m.description,
+       m.license_id, m.license_name, m.license_url, m.license_commercial_use, m.license_source
+FROM models m
+WHERE m.catalog_status = 'active'
+  AND (sqlc.narg(task)::text IS NULL OR m.task = sqlc.narg(task)::text)
+  AND (sqlc.narg(commercial_use)::text IS NULL OR m.license_commercial_use = sqlc.narg(commercial_use)::text)
+  AND (sqlc.narg(q)::text IS NULL
+       OR m.model_key ILIKE '%' || sqlc.narg(q)::text || '%'
+       OR m.name ILIKE '%' || sqlc.narg(q)::text || '%'
+       OR m.provider ILIKE '%' || sqlc.narg(q)::text || '%')
+  AND EXISTS (
+      SELECT 1 FROM model_versions v
+      WHERE v.model_id = m.id
+        AND v.catalog_status = 'active'
+        AND (sqlc.narg(language)::text IS NULL OR EXISTS (
+              SELECT 1 FROM jsonb_array_elements(v.languages) l
+              WHERE l ->> 'code' = sqlc.narg(language)::text
+                AND (sqlc.narg(language_support)::text[] IS NULL
+                     OR l ->> 'support' = ANY (sqlc.narg(language_support)::text[]))))
+        AND (sqlc.narg(device)::text IS NULL
+             OR v.devices ->> sqlc.narg(device)::text = ANY (sqlc.arg(device_status)::text[])))
+ORDER BY lower(m.name), m.model_key;
+
+-- name: ListActiveVersionsForModels :many
+SELECT model_id, version, runtime, languages, devices, capabilities,
+       download_size_bytes, parameter_count, trust_remote_code
+FROM model_versions
+WHERE model_id = ANY (sqlc.arg(model_ids)::uuid[])
+  AND catalog_status = 'active'
+ORDER BY model_id, version;
+
+-- name: GetCatalogModel :one
+SELECT * FROM models WHERE model_key = sqlc.arg(model_key);
+
+-- name: ListModelVersions :many
+-- Bir modelin bütün sürümleri (kaldırılmışlar dahil).
+SELECT * FROM model_versions WHERE model_id = sqlc.arg(model_id) ORDER BY version;

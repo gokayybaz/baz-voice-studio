@@ -19,6 +19,8 @@ servers:
 tags:
   - name: system
     description: Sistem durumu ve izleme
+  - name: models
+    description: Model kataloğu (registry/catalog, ADR-008, ADR-024)
 paths:
   /system/health:
     get:
@@ -121,6 +123,114 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EngineStatusResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /models:
+    get:
+      operationId: listModels
+      tags: [models]
+      summary: Katalogdaki modeller (filtreli)
+      description: |
+        Katalogda etkin olan modeller, ada göre sıralı. Katalogdan kaldırılmış modeller listelenmez.
+        Sürüm düzeyindeki filtreler (`language`, `device`) bir modeli, etkin sürümlerinden en az
+        biri koşulu sağlıyorsa döndürür; yanıtta modelin bütün etkin sürümleri yer alır.
+        Katalog elle düzenlenir ve küçüktür; sayfalama yoktur (ADR-025).
+      parameters:
+        - name: task
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ModelTask"
+        - name: language
+          in: query
+          required: false
+          description: Desteklenen dil (BCP 47, küçük harf; ör. `tr`)
+          schema:
+            type: string
+            pattern: "^[a-z]{2,3}(-[a-z0-9]{2,8})?$"
+        - name: language_support
+          in: query
+          required: false
+          description: |
+            `language` için kabul edilen destek seviyeleri, virgülle ayrılmış.
+            Varsayılan: hepsi. Yalnızca `language` ile birlikte kullanılabilir.
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            items:
+              $ref: "#/components/schemas/LanguageSupport"
+        - name: device
+          in: query
+          required: false
+          description: Hesaplama cihazı
+          schema:
+            $ref: "#/components/schemas/ComputeDevice"
+        - name: device_status
+          in: query
+          required: false
+          description: |
+            `device` için kabul edilen durumlar, virgülle ayrılmış. Varsayılan: `verified,claimed`
+            (test edilmemiş bir model "uyumlu" diye listelenmez). Yalnızca `device` ile birlikte kullanılabilir.
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            items:
+              $ref: "#/components/schemas/DeviceStatus"
+        - name: commercial_use
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CommercialUse"
+        - name: q
+          in: query
+          required: false
+          description: Anahtar, ad veya sağlayıcıda büyük/küçük harf duyarsız arama
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      responses:
+        "200":
+          description: Modeller
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelListResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /models/{key}:
+    get:
+      operationId: getModel
+      tags: [models]
+      summary: Model ayrıntısı
+      description: |
+        Tek bir modelin bütün bilgileri: kaynak depo ve commit, dosyalar, iddiaların kaynakları.
+        Katalogdan kaldırılmış modeller de döner (`catalog_status: removed`); ileride indirme ve
+        kurulum kayıtları bunlara bağlı olabilir. Kaldırılmış sürümler de durumlarıyla listelenir.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+      responses:
+        "200":
+          description: Model
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDetailResponse"
         default:
           $ref: "#/components/responses/Error"
   /events:
@@ -447,6 +557,263 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActivityEvent"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    ModelTask:
+      type: string
+      enum: [tts, stt, voice_conversion, enhancement, separation, vad]
+      x-enum-varnames: [TaskTTS, TaskSTT, TaskVoiceConversion, TaskEnhancement, TaskSeparation, TaskVAD]
+    LanguageSupport:
+      type: string
+      enum: [official, community, experimental, unverified]
+      description: |
+        official: model yazarının kartında listeleniyor · community: üçüncü taraf ince ayarı ·
+        experimental: çalışabilir ama yazar listelemiyor · unverified: iddia var, kaynak doğrulanmadı
+    ComputeDevice:
+      type: string
+      enum: [mps, mlx, cuda, cpu]
+      x-enum-varnames: [ComputeMPS, ComputeMLX, ComputeCUDA, ComputeCPU]
+    DeviceStatus:
+      type: string
+      enum: [verified, claimed, untested, unsupported]
+      description: |
+        verified: BAZ'da bu cihazda test edildi · claimed: model yazarı destekliyor diyor ·
+        untested: bilgi yok · unsupported: çalışmadığı biliniyor
+    CommercialUse:
+      type: string
+      enum: [allowed, not_allowed, unknown]
+    CatalogStatus:
+      type: string
+      enum: [active, removed]
+      x-enum-varnames: [CatalogActive, CatalogRemoved]
+    ClaimSource:
+      type: object
+      additionalProperties: false
+      required: [url, checked_at]
+      description: Bilginin alındığı yer ve kontrol tarihi
+      properties:
+        url:
+          type: string
+          format: uri
+        checked_at:
+          type: string
+          format: date
+    LocalizedText:
+      type: object
+      additionalProperties: false
+      required: [tr, en]
+      properties:
+        tr:
+          type: string
+        en:
+          type: string
+    ModelLicense:
+      type: object
+      additionalProperties: false
+      required: [id, name, url, commercial_use, source]
+      properties:
+        id:
+          type: string
+          description: SPDX kimliği ya da `LicenseRef-<ad>`
+        name:
+          type: string
+        url:
+          type: string
+          format: uri
+        commercial_use:
+          $ref: "#/components/schemas/CommercialUse"
+        source:
+          $ref: "#/components/schemas/ClaimSource"
+    ModelLanguage:
+      type: object
+      additionalProperties: false
+      required: [code, support]
+      properties:
+        code:
+          type: string
+        support:
+          $ref: "#/components/schemas/LanguageSupport"
+    ModelDevices:
+      type: object
+      additionalProperties: false
+      required: [mps, mlx, cuda, cpu]
+      properties:
+        mps:
+          $ref: "#/components/schemas/DeviceStatus"
+        mlx:
+          $ref: "#/components/schemas/DeviceStatus"
+        cuda:
+          $ref: "#/components/schemas/DeviceStatus"
+        cpu:
+          $ref: "#/components/schemas/DeviceStatus"
+    ModelFile:
+      type: object
+      additionalProperties: false
+      required: [path, size_bytes]
+      properties:
+        path:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+    ModelVersionSource:
+      type: object
+      additionalProperties: false
+      required: [type, repository, revision]
+      properties:
+        type:
+          type: string
+          enum: [huggingface]
+        repository:
+          type: string
+        revision:
+          type: string
+          pattern: "^[0-9a-f]{40}$"
+    ModelVersionSummary:
+      type: object
+      additionalProperties: false
+      required: [version, runtime, languages, devices, capabilities, download_size_bytes, trust_remote_code]
+      properties:
+        version:
+          type: string
+        runtime:
+          type: string
+        languages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelLanguage"
+        devices:
+          $ref: "#/components/schemas/ModelDevices"
+        capabilities:
+          type: array
+          items:
+            type: string
+        download_size_bytes:
+          type: integer
+          format: int64
+          description: İndirilecek dosyaların toplam boyutu (katalogdaki boyutlardan; ölçüm değil)
+        parameter_count:
+          type: integer
+          format: int64
+          description: Katalogda belirtilmişse
+        trust_remote_code:
+          type: boolean
+    ModelVersionDetail:
+      type: object
+      additionalProperties: false
+      required: [version, catalog_status, source, runtime, languages, devices, capabilities, files, download_size_bytes, trust_remote_code]
+      properties:
+        version:
+          type: string
+        catalog_status:
+          $ref: "#/components/schemas/CatalogStatus"
+        source:
+          $ref: "#/components/schemas/ModelVersionSource"
+        runtime:
+          type: string
+        languages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelLanguage"
+        languages_source:
+          $ref: "#/components/schemas/ClaimSource"
+          description: Dil listesinin kaynağı; elle eklenmiş modellerde bulunmayabilir
+        devices:
+          $ref: "#/components/schemas/ModelDevices"
+        capabilities:
+          type: array
+          items:
+            type: string
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelFile"
+        download_size_bytes:
+          type: integer
+          format: int64
+        parameter_count:
+          type: integer
+          format: int64
+        trust_remote_code:
+          type: boolean
+    ModelSummary:
+      type: object
+      additionalProperties: false
+      required: [key, name, provider, task, description, license, versions]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        provider:
+          type: string
+        task:
+          $ref: "#/components/schemas/ModelTask"
+        description:
+          $ref: "#/components/schemas/LocalizedText"
+        license:
+          $ref: "#/components/schemas/ModelLicense"
+        versions:
+          type: array
+          description: Etkin sürümler
+          items:
+            $ref: "#/components/schemas/ModelVersionSummary"
+    ModelDetail:
+      type: object
+      additionalProperties: false
+      required: [key, name, provider, task, description, license, catalog_status, catalog_file, synced_at, versions]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        provider:
+          type: string
+        task:
+          $ref: "#/components/schemas/ModelTask"
+        description:
+          $ref: "#/components/schemas/LocalizedText"
+        homepage:
+          type: string
+          format: uri
+        license:
+          $ref: "#/components/schemas/ModelLicense"
+        catalog_status:
+          $ref: "#/components/schemas/CatalogStatus"
+        catalog_file:
+          type: string
+          description: registry/catalog içindeki dosya adı
+        synced_at:
+          type: string
+          format: date-time
+          description: Kaydın katalogla son eşitlendiği an
+        versions:
+          type: array
+          description: Bütün sürümler (kaldırılmışlar dahil), sürüm adına göre sıralı
+          items:
+            $ref: "#/components/schemas/ModelVersionDetail"
+    ModelListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelSummary"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    ModelDetailResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/ModelDetail"
         meta:
           $ref: "#/components/schemas/Meta"
     ResourcesResponse:

@@ -203,3 +203,16 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - **Değişiklik olayı:** Bir şey değiştiyse `system_events`'e `registry.synced` yazılır; Genel Bakış'ta "Model kataloğu güncellendi" olarak görünür.
   - **Konum:** `BAZ_REGISTRY_DIR` ya da çalışma dizininde veya üst dizinde `registry/catalog` (`.env` aramasıyla aynı kural).
 - **Sonuç:** Katalog, CI'da (`TestRepositoryCatalogIsValid`) ve her açılışta doğrulanıyor. Yanlış bir dosya sessizce atlanmıyor; yarım katalog veritabanına girmiyor.
+
+## ADR-025 — Model Explorer API: filtreler, sayfalama yok, "uyumlu" yalnızca kanıtla
+
+- **Bağlam:** Model Explorer (02.03) katalogu görev, dil, lisans ve cihaza göre süzecek. Katalog 02.01'den beri veritabanında.
+- **Karar:**
+  - `GET /api/v1/models` ve `GET /api/v1/models/{key}`. Okuma `internal/modules/models`'ta; yazma yalnızca registry senkronunda (ADR-024).
+  - **Filtreleme SQL'de.** Dil filtresi `model_versions.languages` GIN dizinini kullanır. Sürüm düzeyindeki koşullar (`language`, `language_support`, `device`, `device_status`) **aynı sürümde birlikte** aranır: bir modelin Türkçe sürümü ile MPS'de iddia edilmiş sürümü farklıysa, "Türkçe + MPS" sorgusu o modeli döndürmez.
+  - **Cihaz filtresi kanıt ister.** `device` tek başına verildiğinde yalnızca `verified` (BAZ'da test edildi) ve `claimed` (yazar destekliyor) sürümler döner. Test edilmemiş bir model "MPS uyumlu" diye listelenmez; istenirse `device_status=untested` açıkça verilir.
+  - **Sayfalama yok.** Katalog elle düzenlenir ve onlarca kayıtla sınırlıdır. Büyürse (ör. HF Hub keşfi, 02.04) sözleşmeye `cursor` eklenir; mevcut istemciler kırılmaz.
+  - **Geçersiz filtre sessizce yok sayılmaz:** Bütün sorunlar tek bir 400 yanıtında alan alan döner. Bozuk URL kodlaması (`q=100%`) da 400 olur. Go'nun `URL.Query()` fonksiyonu bunu sessizce atıyordu; filtre düşüyor ve bütün modeller dönüyordu.
+  - **Arama metni joker değildir:** `q` içindeki `%` ve `_` karakterleri kaçışlanır.
+  - **Kaldırılmış modeller** listede görünmez, ayrıntıda `catalog_status: removed` ile döner. Ayrıntı, kaldırılmış sürümleri de durumlarıyla listeler.
+- **Sonuç:** Explorer'da görünen her "uyumlu" ve "Türkçe" etiketi katalogdaki kaynaklı bir iddiaya dayanır.

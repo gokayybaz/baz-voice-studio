@@ -81,7 +81,7 @@ Modüller arası bağımlılık kuralları:
 | `settings` | Uygulama ve kullanıcı ayarları (key/value JSONB) |
 | `projects` | Projeler, klasörler, etiketler, proje varlıkları |
 | `voices` | Ses profilleri, referanslar, onay kayıtları, model bağlamaları |
-| `models` | Registry senkronu, HF Hub, indirme, kurulum, aktivasyon |
+| `models` | Katalog okuma: `GET /models`, `GET /models/{key}` (02.02, ADR-025). Sırada: HF Hub, indirme, kurulum, aktivasyon. Katalog senkronu ayrı pakette: `internal/registry` (ADR-024) |
 | `generations` | TTS / VC / STT üretim job'ları ve sonuçları |
 | `audio` | Yükleme, ses varlıkları, işleme job'ları, akış/indirme |
 | `benchmarks` | Benchmark tanımları, koşular, metrikler |

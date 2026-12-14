@@ -12,6 +12,37 @@ import (
 	"github.com/google/uuid"
 )
 
+const getCatalogModel = `-- name: GetCatalogModel :one
+SELECT id, model_key, name, provider, task, description, homepage, license_id, license_name, license_url, license_commercial_use, license_source, source, catalog_status, catalog_file, content_hash, synced_at, created_at, updated_at FROM models WHERE model_key = $1
+`
+
+func (q *Queries) GetCatalogModel(ctx context.Context, modelKey string) (Model, error) {
+	row := q.db.QueryRow(ctx, getCatalogModel, modelKey)
+	var i Model
+	err := row.Scan(
+		&i.ID,
+		&i.ModelKey,
+		&i.Name,
+		&i.Provider,
+		&i.Task,
+		&i.Description,
+		&i.Homepage,
+		&i.LicenseID,
+		&i.LicenseName,
+		&i.LicenseUrl,
+		&i.LicenseCommercialUse,
+		&i.LicenseSource,
+		&i.Source,
+		&i.CatalogStatus,
+		&i.CatalogFile,
+		&i.ContentHash,
+		&i.SyncedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const insertModel = `-- name: InsertModel :one
 INSERT INTO models (
     model_key, name, provider, task, description, homepage,
@@ -60,6 +91,148 @@ func (q *Queries) InsertModel(ctx context.Context, arg InsertModelParams) (uuid.
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const listActiveVersionsForModels = `-- name: ListActiveVersionsForModels :many
+SELECT model_id, version, runtime, languages, devices, capabilities,
+       download_size_bytes, parameter_count, trust_remote_code
+FROM model_versions
+WHERE model_id = ANY ($1::uuid[])
+  AND catalog_status = 'active'
+ORDER BY model_id, version
+`
+
+type ListActiveVersionsForModelsRow struct {
+	ModelID           uuid.UUID       `json:"model_id"`
+	Version           string          `json:"version"`
+	Runtime           string          `json:"runtime"`
+	Languages         json.RawMessage `json:"languages"`
+	Devices           json.RawMessage `json:"devices"`
+	Capabilities      []string        `json:"capabilities"`
+	DownloadSizeBytes int64           `json:"download_size_bytes"`
+	ParameterCount    *int64          `json:"parameter_count"`
+	TrustRemoteCode   bool            `json:"trust_remote_code"`
+}
+
+func (q *Queries) ListActiveVersionsForModels(ctx context.Context, modelIds []uuid.UUID) ([]ListActiveVersionsForModelsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveVersionsForModels, modelIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActiveVersionsForModelsRow{}
+	for rows.Next() {
+		var i ListActiveVersionsForModelsRow
+		if err := rows.Scan(
+			&i.ModelID,
+			&i.Version,
+			&i.Runtime,
+			&i.Languages,
+			&i.Devices,
+			&i.Capabilities,
+			&i.DownloadSizeBytes,
+			&i.ParameterCount,
+			&i.TrustRemoteCode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCatalogModels = `-- name: ListCatalogModels :many
+SELECT m.id, m.model_key, m.name, m.provider, m.task, m.description,
+       m.license_id, m.license_name, m.license_url, m.license_commercial_use, m.license_source
+FROM models m
+WHERE m.catalog_status = 'active'
+  AND ($1::text IS NULL OR m.task = $1::text)
+  AND ($2::text IS NULL OR m.license_commercial_use = $2::text)
+  AND ($3::text IS NULL
+       OR m.model_key ILIKE '%' || $3::text || '%'
+       OR m.name ILIKE '%' || $3::text || '%'
+       OR m.provider ILIKE '%' || $3::text || '%')
+  AND EXISTS (
+      SELECT 1 FROM model_versions v
+      WHERE v.model_id = m.id
+        AND v.catalog_status = 'active'
+        AND ($4::text IS NULL OR EXISTS (
+              SELECT 1 FROM jsonb_array_elements(v.languages) l
+              WHERE l ->> 'code' = $4::text
+                AND ($5::text[] IS NULL
+                     OR l ->> 'support' = ANY ($5::text[]))))
+        AND ($6::text IS NULL
+             OR v.devices ->> $6::text = ANY ($7::text[])))
+ORDER BY lower(m.name), m.model_key
+`
+
+type ListCatalogModelsParams struct {
+	Task            *string  `json:"task"`
+	CommercialUse   *string  `json:"commercial_use"`
+	Q               *string  `json:"q"`
+	Language        *string  `json:"language"`
+	LanguageSupport []string `json:"language_support"`
+	Device          *string  `json:"device"`
+	DeviceStatus    []string `json:"device_status"`
+}
+
+type ListCatalogModelsRow struct {
+	ID                   uuid.UUID       `json:"id"`
+	ModelKey             string          `json:"model_key"`
+	Name                 string          `json:"name"`
+	Provider             string          `json:"provider"`
+	Task                 string          `json:"task"`
+	Description          json.RawMessage `json:"description"`
+	LicenseID            string          `json:"license_id"`
+	LicenseName          string          `json:"license_name"`
+	LicenseUrl           string          `json:"license_url"`
+	LicenseCommercialUse string          `json:"license_commercial_use"`
+	LicenseSource        json.RawMessage `json:"license_source"`
+}
+
+// Model Explorer listesi (ADR-025). Sürüm düzeyindeki filtreler: modelin en az
+// bir etkin sürümü koşulu sağlamalı. q, çağıran tarafından LIKE için kaçışlanır.
+func (q *Queries) ListCatalogModels(ctx context.Context, arg ListCatalogModelsParams) ([]ListCatalogModelsRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogModels,
+		arg.Task,
+		arg.CommercialUse,
+		arg.Q,
+		arg.Language,
+		arg.LanguageSupport,
+		arg.Device,
+		arg.DeviceStatus,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCatalogModelsRow{}
+	for rows.Next() {
+		var i ListCatalogModelsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ModelKey,
+			&i.Name,
+			&i.Provider,
+			&i.Task,
+			&i.Description,
+			&i.LicenseID,
+			&i.LicenseName,
+			&i.LicenseUrl,
+			&i.LicenseCommercialUse,
+			&i.LicenseSource,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCatalogSummary = `-- name: ListCatalogSummary :many
@@ -135,6 +308,50 @@ func (q *Queries) ListModelSyncState(ctx context.Context) ([]ListModelSyncStateR
 			&i.ContentHash,
 			&i.CatalogStatus,
 			&i.Source,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listModelVersions = `-- name: ListModelVersions :many
+SELECT id, model_id, version, source_type, source_repository, source_revision, files, download_size_bytes, languages, languages_source, devices, runtime, capabilities, parameter_count, trust_remote_code, catalog_status, created_at, updated_at FROM model_versions WHERE model_id = $1 ORDER BY version
+`
+
+// Bir modelin bütün sürümleri (kaldırılmışlar dahil).
+func (q *Queries) ListModelVersions(ctx context.Context, modelID uuid.UUID) ([]ModelVersion, error) {
+	rows, err := q.db.Query(ctx, listModelVersions, modelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ModelVersion{}
+	for rows.Next() {
+		var i ModelVersion
+		if err := rows.Scan(
+			&i.ID,
+			&i.ModelID,
+			&i.Version,
+			&i.SourceType,
+			&i.SourceRepository,
+			&i.SourceRevision,
+			&i.Files,
+			&i.DownloadSizeBytes,
+			&i.Languages,
+			&i.LanguagesSource,
+			&i.Devices,
+			&i.Runtime,
+			&i.Capabilities,
+			&i.ParameterCount,
+			&i.TrustRemoteCode,
+			&i.CatalogStatus,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
