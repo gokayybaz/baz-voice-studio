@@ -39,6 +39,9 @@ type RegistryConfig struct {
 	// Dir is the catalog directory. Empty: registry/catalog is looked up from
 	// the working directory and its parent.
 	Dir string `env:"BAZ_REGISTRY_DIR"`
+	// HFEndpoint is the Hugging Face Hub used to cross-check the catalog
+	// (ADR-027). Empty: https://huggingface.co. Only public metadata is read.
+	HFEndpoint string `env:"BAZ_HF_ENDPOINT"`
 }
 
 // EngineConfig configures access to the Python AI engine.

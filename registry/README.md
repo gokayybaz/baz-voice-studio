@@ -28,6 +28,12 @@ Bilgiler model kartlarından ve Hugging Face API'sinden 2026-12-14'te alındı. 
    cd backend && go run ./cmd/server registry check
    ```
 
+6. Hugging Face ile karşılaştırın (ağ gerekir; katalogu değiştirmez). Dosya eksik ya da boyut/SHA-256 farklıysa komut hata ile çıkar:
+
+   ```bash
+   cd backend && go run ./cmd/server registry hub-check <anahtar>
+   ```
+
 API bir sonraki açılışta modeli veritabanına ekler. Elle senkron ve durum:
 
 ```bash

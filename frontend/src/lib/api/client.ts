@@ -26,6 +26,8 @@ export type ModelSummary = components["schemas"]["ModelSummary"];
 export type ModelDetail = components["schemas"]["ModelDetail"];
 export type ModelVersionSummary = components["schemas"]["ModelVersionSummary"];
 export type ModelVersionDetail = components["schemas"]["ModelVersionDetail"];
+export type HubCheck = components["schemas"]["HubCheck"];
+export type HubIssue = components["schemas"]["HubIssue"];
 export type ModelFilters = NonNullable<paths["/models"]["get"]["parameters"]["query"]>;
 
 /** Varsayılan API adresi; `NEXT_PUBLIC_BAZ_API_URL` ile değiştirilir (frontend/.env.local). */
@@ -166,4 +168,16 @@ export function fetchModel(
   client: ApiClient = createApiClient(),
 ): Promise<ModelDetail> {
   return unwrap(() => client.GET("/models/{key}", { params: { path: { key } } }));
+}
+
+/**
+ * Modelin etkin sürümlerini Hugging Face Hub ile karşılaştırır ve güncellenmiş
+ * ayrıntıyı döndürür. Hub'a ulaşılamaması hata değildir: sürümün `hub.last_error`
+ * alanında görünür.
+ */
+export function checkModelHub(
+  key: string,
+  client: ApiClient = createApiClient(),
+): Promise<ModelDetail> {
+  return unwrap(() => client.POST("/models/{key}/hub-check", { params: { path: { key } } }));
 }

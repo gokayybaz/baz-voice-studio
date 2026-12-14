@@ -1,0 +1,57 @@
+{
+ "id": "coqui/XTTS-v2",
+ "private": false,
+ "pipeline_tag": "text-to-speech",
+ "library_name": "coqui",
+ "tags": [
+  "coqui",
+  "text-to-speech",
+  "license:other",
+  "region:us"
+ ],
+ "downloads": 4334955,
+ "likes": 3920,
+ "sha": "6c2b0d75eae4b7047358e3b6bd9325f857d43f77",
+ "lastModified": "2023-12-11T17:50:00.000Z",
+ "gated": false,
+ "disabled": false,
+ "cardData": {
+  "license": "other",
+  "license_name": "coqui-public-model-license",
+  "license_link": "https://coqui.ai/cpml",
+  "library_name": "coqui",
+  "pipeline_tag": "text-to-speech",
+  "widget": [
+   {
+    "text": "Once when I was six years old I saw a magnificent picture"
+   }
+  ]
+ },
+ "siblings": [
+  {
+   "rfilename": "README.md",
+   "blobId": "cd6ef8d005510db554781aa90025b8eabed271bf",
+   "size": 4263
+  },
+  {
+   "rfilename": "config.json",
+   "blobId": "3224e97bddc5facc012f8c7668b47c8f2dc30065",
+   "size": 4368
+  },
+  {
+   "rfilename": "model.pth",
+   "blobId": "2ee8003f7539e728937890d70ee73e98d4d483c3",
+   "size": 1867929118,
+   "lfs": {
+    "sha256": "c7ea20001c6a0a841c77e252d8409f6a74fb423e79b3206a0771ba5989776187",
+    "size": 1867929118,
+    "pointerSize": 135
+   }
+  },
+  {
+   "rfilename": "vocab.json",
+   "blobId": "77b4748525aad284e548729ef7af162b929b0fff",
+   "size": 361219
+  }
+ ]
+}

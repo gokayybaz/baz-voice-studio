@@ -154,6 +154,28 @@ export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
         );
       }
       default: {
+        const hubCheck = path.match(/^\/models\/([a-z0-9-]+)\/hub-check$/);
+        if (hubCheck && route.request().method() === "POST") {
+          const model = catalogDetails.find((m) => m.key === hubCheck[1]);
+          if (!model) return route.fulfill({ status: 404, headers: cors, body: "" });
+          const now = new Date().toISOString();
+          return route.fulfill(
+            json({
+              ...model,
+              versions: model.versions.map((v) => ({
+                ...v,
+                hub: {
+                  status: "verified",
+                  stale: false,
+                  checked_at: now,
+                  last_attempt_at: now,
+                  issues: [],
+                  gated: "none",
+                },
+              })),
+            } satisfies Schemas["ModelDetail"]),
+          );
+        }
         const detail = path.startsWith("/models/")
           ? catalogDetails.find((m) => `/models/${m.key}` === path)
           : undefined;

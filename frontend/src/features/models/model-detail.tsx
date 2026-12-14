@@ -13,6 +13,7 @@ import { formatBytes } from "@/lib/format/bytes";
 
 import { CommercialBadge, DeviceStatusBadge, RemoteCodeBadge, SupportBadge } from "./badges";
 import { DEVICES } from "./filters";
+import { HubCheckButton, HubSection } from "./hub-section";
 import { useModel } from "./queries";
 import { languageName } from "./summary";
 
@@ -116,6 +117,12 @@ function VersionSection({ version }: { version: ModelVersionDetail }) {
           )}
         </Fact>
       </dl>
+
+      {version.catalog_status === "active" || version.hub ? (
+        <Block title={t("hub.title")}>
+          <HubSection hub={version.hub} />
+        </Block>
+      ) : null}
 
       {version.capabilities.length > 0 ? (
         <Block title={t("detail.capabilities")}>
@@ -252,6 +259,12 @@ function DetailBody({ model }: { model: ModelDetail }) {
           </p>
         </div>
       </Block>
+
+      {model.catalog_status === "active" ? (
+        <Block title={t("hub.title")}>
+          <HubCheckButton modelKey={model.key} />
+        </Block>
+      ) : null}
 
       {versions.map((v) => (
         <div key={v.version} className="space-y-5">

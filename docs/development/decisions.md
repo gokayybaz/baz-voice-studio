@@ -228,3 +228,16 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - **Dil seçenekleri katalogdan.** Filtresiz liste (aynı sorgu önbelleği) dil kodlarını verir; adlar `Intl.DisplayNames` ile arayüz dilinde.
   - **Sayfa hazırlığı:** `ACTIVE_PHASE = 2`. Etkin fazın sayfaları `ready: true` işaretlenene kadar yer tutucudur; önceki fazların sayfaları hazırdır.
 - **Sonuç:** Kullanıcı bir modeli seçmeden önce lisansını, Türkçe desteğinin kaynağını ve cihazında test edilmediğini görüyor.
+
+## ADR-027 — Hugging Face Hub: katalogu doğrular, yerine geçmez
+
+- **Bağlam:** ADR-008 Hub verisini "zenginleştirme, doğruluk kaynağı değil" diye tanımladı. İndirme (02.05) katalogdaki dosya adı, boyut ve SHA-256'ya güvenecek; bunların Hub'daki sabit revizyonla uyuştuğu hiç denetlenmedi.
+- **Karar:**
+  - **Ne sorgulanır:** Her etkin sürüm için `GET {BAZ_HF_ENDPOINT}/api/models/{repo}/revision/{commit}?blobs=true`. Token gönderilmez; yalnızca herkese açık üst veri okunur.
+  - **Karşılaştırma:** Katalogdaki her dosya revizyonda var mı, boyutu aynı mı, iki tarafta da özet varsa (Hub yalnızca LFS dosyaları için verir) SHA-256 aynı mı. Hub'da olup katalogda olmayan dosyalar sorun değildir; katalog yalnızca BAZ'ın indireceklerini listeler. Sonuç `verified` ya da `mismatch` (farklar dosya dosya).
+  - **Hub katalogu değiştirmez.** Lisans etiketi yalnızca gösterilir; SPDX kimliğiyle uyuşmazsa uyarı çıkar, katalog esas kalır. `LicenseRef-…` ve `other` karşılaştırılmaz.
+  - **Hub yanıtları:** Sabit commit yoksa (404 `RevisionNotFound`) `revision_not_found`. Olmayan ve özel depolar Hub'da aynı yanıtı alır (401), bu yüzden tek durum var: `repository_unavailable`. Ağ hatası, hız sınırı ve 5xx kontrolü tamamlamaz: son sonuç korunur, `last_error` ve deneme zamanı yazılır. Hub başka bir commit döndürürse karşılaştırma yapılmaz.
+  - **Eski sonuç:** Kontrol, o anki revizyon ve dosya listesinin kopyasıyla saklanır. Katalog değişirse sonuç silinmez, `stale` olarak döner; arayüz "Sonuç eski" gösterir.
+  - **Ne zaman çalışır:** Elle: Model Kaşifi'ndeki düğme (`POST /models/{key}/hub-check`, eşzamanlı, yanıt güncel ayrıntı) ve `baz-server registry hub-check [anahtar]` (fark ya da tamamlanmamış kontrol varsa sıfırdan farklı çıkış). Açılışta çalışmaz: uygulama Hub'a erişmeden de çalışmalı. CI'da çalışmaz: ağa bağlı test kararsız olur; smoke testi yalnızca ucun bir sonuç ya da kayıtlı bir hata ürettiğini doğrular.
+  - **Zenginleştirme:** erişim (`none`/`auto`/`manual` onay), son 30 gün indirme, beğeni, deponun son değişikliği, `pipeline_tag`, `library_name`.
+- **Sonuç:** Katalogdaki iki model, sabit revizyonlarında Hub ile birebir uyuşuyor (2026-12-15). Yanlış yazılmış bir boyut ya da özet indirmeden önce görünür.

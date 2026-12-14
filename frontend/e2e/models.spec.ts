@@ -54,6 +54,16 @@ test.describe("Model Kaşifi", () => {
     await expect(panel.getByRole("heading", { name: "Whisper large-v3-turbo" })).toBeVisible();
   });
 
+  test("Hugging Face ile karşılaştırma sonucu panelde görünür", async ({ page }) => {
+    await page.goto("/models/explore?model=xtts-v2");
+    const panel = page.getByRole("complementary", { name: tr.shell.inspector });
+    await expect(panel.getByText(tr.models.hub.status.unchecked)).toBeVisible();
+    await panel.getByRole("button", { name: tr.models.hub.check }).click();
+    await expect(panel.getByText(tr.models.hub.status.verified)).toBeVisible();
+    await expect(panel.getByText(tr.models.hub.gated.none)).toBeVisible();
+    await expectNoA11yViolations(page);
+  });
+
   for (const theme of ["dark", "light"] as const) {
     test(`erişilebilirlik: liste ve açık panel — ${theme} tema`, async ({ page }) => {
       await page.addInitScript((t) => localStorage.setItem("theme", t), theme);

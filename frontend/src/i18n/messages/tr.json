@@ -385,6 +385,50 @@
       "syncedAt": "Katalogla son eşitleme: {date}",
       "catalogFile": "Katalog dosyası",
       "external": "(yeni sekmede açılır)"
+    },
+    "hub": {
+      "title": "Hugging Face",
+      "explain": "Katalogdaki dosyalar, sabit revizyonda Hugging Face ile karşılaştırılır. Katalog değişmez; yalnızca farklar gösterilir.",
+      "check": "Hugging Face ile karşılaştır",
+      "checking": "Karşılaştırılıyor…",
+      "checkFailed": "Karşılaştırma yapılamadı: {error}",
+      "checkedAt": "Son kontrol {when}",
+      "lastError": "Son deneme ({when}) tamamlanamadı: {error}",
+      "access": "Erişim",
+      "license": "Hub lisans etiketi",
+      "licenseMismatch": "Katalogdaki lisansla uyuşmuyor; katalog esas alınır.",
+      "downloads": "İndirme (30 gün)",
+      "likes": "Beğeni",
+      "lastModified": "Depo son değişiklik",
+      "status": {
+        "verified": "Hub ile uyuşuyor",
+        "mismatch": "Hub ile uyuşmuyor",
+        "revision_not_found": "Revizyon bulunamadı",
+        "repository_unavailable": "Depoya erişilemiyor",
+        "unchecked": "Kontrol edilmedi",
+        "stale": "Sonuç eski"
+      },
+      "help": {
+        "verified": "Katalogdaki bütün dosyalar bu revizyonda var; boyutlar ve özetler uyuşuyor.",
+        "mismatch": "Katalogdaki en az bir dosya bu revizyonda yok ya da farklı. İndirme bu farkla başarısız olur; katalog düzeltilmeli.",
+        "revision_not_found": "Depo var ama katalogdaki commit yok (silinmiş ya da yanlış yazılmış olabilir).",
+        "repository_unavailable": "Depo yok ya da herkese açık değil; Hugging Face ikisini ayırt etmiyor.",
+        "unchecked": "Bu sürüm Hugging Face ile henüz karşılaştırılmadı.",
+        "stale": "Kontrolden sonra katalogdaki revizyon ya da dosya listesi değişti; yeniden karşılaştırın."
+      },
+      "gated": {
+        "none": "Herkese açık",
+        "auto": "Lisans onayı gerekiyor (anında)",
+        "manual": "Yazar onayı gerekiyor"
+      },
+      "issues": {
+        "title": "Farklar",
+        "missing_on_hub": "Hub'da yok",
+        "size_mismatch": "boyut farklı",
+        "sha256_mismatch": "SHA-256 farklı",
+        "sizes": "Katalog {catalog} · Hub {hub}",
+        "hubSha": "Hub: {sha}"
+      }
     }
   }
 }

@@ -1,8 +1,14 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ApiError, fetchModel, fetchModels, type ModelFilters } from "@/lib/api/client";
+import {
+  ApiError,
+  checkModelHub,
+  fetchModel,
+  fetchModels,
+  type ModelFilters,
+} from "@/lib/api/client";
 
 export const modelKeys = {
   list: (filters: ModelFilters) => ["models", "list", filters] as const,
@@ -30,5 +36,14 @@ export function useModel(key: string | undefined) {
     enabled: !!key,
     staleTime: 60_000,
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
+  });
+}
+
+/** Hugging Face karşılaştırması; yanıt (güncel ayrıntı) önbelleğe yazılır. */
+export function useCheckModelHub(key: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => checkModelHub(key),
+    onSuccess: (detail) => client.setQueryData(modelKeys.detail(key), detail),
   });
 }

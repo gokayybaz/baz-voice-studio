@@ -137,6 +137,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models/{key}/hub-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Modeli Hugging Face Hub ile karşılaştırır
+         * @description Modelin etkin sürümlerini, katalogdaki sabit revizyonda Hugging Face Hub'dan sorgular:
+         *     dosyaların varlığı, boyutu ve (LFS dosyalarında) SHA-256'sı katalogla karşılaştırılır;
+         *     erişim onayı, indirme/beğeni sayısı ve Hub'daki lisans etiketi kaydedilir (ADR-027).
+         *     Hub verisi katalogu değiştirmez. Hub'a ulaşılamazsa son sonuç korunur ve sürümün
+         *     `hub.last_error` alanı dolar; yanıt yine 200'dür. Yanıt, güncellenmiş model ayrıntısıdır.
+         *     Kontrol açılışta kendiliğinden çalışmaz; uygulama Hub'a erişmeden de çalışır.
+         */
+        post: operations["checkModelHub"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -409,6 +434,70 @@ export interface components {
             parameter_count?: number;
             trust_remote_code: boolean;
         };
+        /**
+         * @description verified: katalogdaki bütün dosyalar revizyonda var ve boyut/özetler uyuşuyor ·
+         *     mismatch: en az bir dosya eksik ya da farklı · revision_not_found: depo var, sabit commit yok ·
+         *     repository_unavailable: depo yok ya da herkese açık değil (Hub ikisini ayırt etmez)
+         * @enum {string}
+         */
+        HubCheckStatus: "verified" | "mismatch" | "revision_not_found" | "repository_unavailable";
+        /**
+         * @description none: herkese açık · auto: lisans onayıyla anında erişim · manual: yazar onayı gerekir
+         * @enum {string}
+         */
+        HubGated: "none" | "auto" | "manual";
+        HubIssue: {
+            path: string;
+            /** @enum {string} */
+            kind: "missing_on_hub" | "size_mismatch" | "sha256_mismatch";
+            /** Format: int64 */
+            catalog_size?: number;
+            /** Format: int64 */
+            hub_size?: number;
+            catalog_sha256?: string;
+            hub_sha256?: string;
+        };
+        /**
+         * @description Sürümün son Hugging Face Hub kontrolü. `status` yoksa hiçbir kontrol tamamlanmadı
+         *     (yalnızca başarısız denemeler var). `stale`: kontrolden sonra katalogdaki revizyon ya da
+         *     dosya listesi değişti; sonuç artık bu sürümü anlatmıyor.
+         */
+        HubCheck: {
+            status?: components["schemas"]["HubCheckStatus"];
+            stale: boolean;
+            /**
+             * Format: date-time
+             * @description Son tamamlanan kontrol
+             */
+            checked_at?: string;
+            /** Format: date-time */
+            last_attempt_at: string;
+            /** @description Son deneme tamamlanamadıysa (ağ, hız sınırı) nedeni */
+            last_error?: string;
+            issues: components["schemas"]["HubIssue"][];
+            gated?: components["schemas"]["HubGated"];
+            /**
+             * Format: int64
+             * @description Hub'ın bildirdiği son 30 günlük indirme sayısı
+             */
+            downloads?: number;
+            /** Format: int64 */
+            likes?: number;
+            /**
+             * Format: date-time
+             * @description Deponun son değişikliği (katalogdaki revizyonun değil)
+             */
+            last_modified?: string;
+            pipeline_tag?: string;
+            library_name?: string;
+            /** @description Model kartındaki lisans etiketi (ör. mit, other) */
+            license?: string;
+            /**
+             * @description Katalogdaki SPDX kimliğiyle Hub etiketi uyuşuyor mu. Katalog `LicenseRef-…` kullanıyorsa
+             *     ya da Hub `other` diyorsa karşılaştırılamaz ve alan yazılmaz.
+             */
+            license_matches?: boolean;
+        };
         ModelVersionDetail: {
             version: string;
             catalog_status: components["schemas"]["CatalogStatus"];
@@ -425,6 +514,8 @@ export interface components {
             /** Format: int64 */
             parameter_count?: number;
             trust_remote_code: boolean;
+            /** @description Son Hugging Face Hub kontrolü; hiç denenmediyse yok */
+            hub?: components["schemas"]["HubCheck"];
         };
         ModelSummary: {
             key: string;
@@ -696,6 +787,30 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Model */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDetailResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkModelHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kontrol yapıldı; güncellenmiş model ayrıntısı */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];

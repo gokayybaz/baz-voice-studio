@@ -3,7 +3,7 @@
 **Son güncelleme:** 2026-12-15
 **Aktif faz:** Phase 02 — Model Infrastructure
 **Aktif spike:** —
-**Sıradaki spike:** 02.04 — Hugging Face Hub metadata entegrasyonu
+**Sıradaki spike:** 02.05 — Download Manager (streaming, resume, pause, cancel)
 
 ## Phase 01 — Foundation
 
@@ -28,14 +28,15 @@
 |-------|----|-------|-----------|------------|--------|---------|---------|
 | 02.01 | Registry şeması + YAML katalog senkronu | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | `0d3e0f7`, `fc0d5d2` (`git log --grep "Spike 02.01"`) | GitHub Actions 7/7 ✔ (2. çalıştırma; 1.'si smoke'ta ❌) · registry birim 23/23 ✔ · DB senkron 4/4 (yaşam döngüsü, atomiklik, eşzamanlılık) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` ✔ · canlı: geçersiz katalogda API başlamadı ✔ | 02.02 |
 | 02.02 | Model Explorer API (filtreler) | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | `4192ff9` | sözleşme testleri 6 ✔ · DB filtre testleri 18 durum + kaldırılan model ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 4/4 ✔ · canlı API ✔ | 02.03 |
-| 02.03 | Model Explorer UI | ✅ Tamamlandı | 2026-12-14 | 2026-12-15 | bu commit (`git log --grep "Spike 02.03"`) | web 395/395 ✔ (yeni: filtre 15, özet 8, kaşif 13, istemci 3) · Playwright 28/28 (yeni 6: liste, filtre/adres, panel, axe ×2 tema, mobil, API kapalı) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make smoke` 5/5 ✔ · tarayıcı: gerçek API ✔ | 02.04 |
+| 02.03 | Model Explorer UI | ✅ Tamamlandı | 2026-12-14 | 2026-12-15 | `08a792b` | web 395/395 ✔ (yeni: filtre 15, özet 8, kaşif 13, istemci 3) · Playwright 28/28 (yeni 6: liste, filtre/adres, panel, axe ×2 tema, mobil, API kapalı) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make smoke` 5/5 ✔ · tarayıcı: gerçek API ✔ | 02.04 |
+| 02.04 | Hugging Face Hub metadata | ✅ Tamamlandı | 2026-12-15 | 2026-12-15 | bu commit (`git log --grep "Spike 02.04"`) | Go: hfhub, karşılaştırma + DB yaşam döngüsü, sözleşme ✔ · web 434/434 ✔ · Playwright 29/29 ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 6/6 ✔ · canlı: `registry hub-check` gerçek Hub'da 2/2 verified ✔ · tarayıcı ✔ | 02.05 |
 
 ## Fazlar
 
 | Faz | Ad | Durum |
 |-----|----|-------|
 | 01 | Foundation | ✅ Tamamlandı (12/12) — [rapor](docs/reports/phase-01.md) |
-| 02 | Model Infrastructure | 🔄 3/12 |
+| 02 | Model Infrastructure | 🔄 4/12 |
 | 03 | Voice Cloning | ⬜ |
 | 04 | TTS Studio | ⬜ |
 | 05 | Audio Tools | ⬜ |
@@ -44,7 +45,7 @@
 
 ## CI
 
-- GitHub Actions: `.github/workflows/ci.yml` (repo, web, e2e, api, engine, integration, smoke). Son durum: 7/7 yeşil ([çalıştırma 49207191010](https://github.com/gokayybaz/baz-voice-studio/actions/runs/49207191010), Spike 02.01).
+- GitHub Actions: `.github/workflows/ci.yml` (repo, web, e2e, api, engine, integration, smoke). Son durum: 7/7 yeşil ([çalıştırma 49416317605](https://github.com/gokayybaz/baz-voice-studio/actions/runs/49416317605), Spike 02.03).
 
 ## Git
 

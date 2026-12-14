@@ -11,6 +11,7 @@
 //	baz-server registry check      Validate the model catalog (no database needed)
 //	baz-server registry sync       Validate the catalog and write it to the database
 //	baz-server registry status     List catalog models stored in the database
+//	baz-server registry hub-check [key]  Compare catalog versions with the Hugging Face Hub
 //	baz-server version             Print build information
 package main
 
@@ -28,6 +29,8 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
@@ -37,7 +40,9 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database/dbgen"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/engine"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/events"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/hfhub"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/logging"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/models"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/queue"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/redisx"
@@ -179,6 +184,11 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 	defer stopSampler()
 	go sampler.Run(samplerCtx)
 
+	hubChecker, err := newHubChecker(cfg, pool)
+	if err != nil {
+		return err
+	}
+
 	deps := app.Deps{
 		DB:         pool,
 		Redis:      app.PingFunc(func(ctx context.Context) error { return rdb.Ping(ctx).Err() }),
@@ -187,6 +197,7 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 		Resources:  sampler,
 		Activity:   dbgen.New(pool),
 		Models:     dbgen.New(pool),
+		ModelHub:   hubChecker,
 		Events:     events.NewBus(rdb, "api", logger),
 	}
 	if cfg.Worker.Embedded {
@@ -396,9 +407,23 @@ func syncRegistry(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, lo
 	return res, nil
 }
 
+// newHubChecker compares catalog versions with the Hugging Face Hub (ADR-027).
+func newHubChecker(cfg config.Config, pool *pgxpool.Pool) (models.HubCheckerFunc, error) {
+	client, err := hfhub.New(cfg.Registry.HFEndpoint, version.Version, nil)
+	if err != nil {
+		return nil, err
+	}
+	q := dbgen.New(pool)
+	return func(ctx context.Context, modelID uuid.UUID) error {
+		_, err := registry.CheckHub(ctx, q, client, modelID)
+		return err
+	}, nil
+}
+
 func runRegistry(ctx context.Context, args []string, stdout, logOut io.Writer) error {
-	if len(args) != 1 {
-		return errors.New("kullanım: baz-server registry check|sync|status")
+	usage := errors.New("kullanım: baz-server registry check|sync|status|hub-check [model]")
+	if len(args) == 0 || (args[0] != "hub-check" && len(args) != 1) || len(args) > 2 {
+		return usage
 	}
 	switch args[0] {
 	case "check":
@@ -417,9 +442,9 @@ func runRegistry(ctx context.Context, args []string, stdout, logOut io.Writer) e
 		}
 		_, err = fmt.Fprintf(stdout, "Model kataloğu geçerli: %d model, %d sürüm (%s)\n", len(cat.Entries), versions, dir)
 		return err
-	case "sync", "status":
+	case "sync", "status", "hub-check":
 	default:
-		return fmt.Errorf("bilinmeyen registry komutu %q (check, sync, status)", args[0])
+		return fmt.Errorf("bilinmeyen registry komutu %q (check, sync, status, hub-check)", args[0])
 	}
 
 	cfg, logger, err := bootstrap(ctx, logOut)
@@ -442,6 +467,10 @@ func runRegistry(ctx context.Context, args []string, stdout, logOut io.Writer) e
 		return err
 	}
 
+	if args[0] == "hub-check" {
+		return runHubCheck(ctx, cfg, pool, args[1:], stdout)
+	}
+
 	rows, err := dbgen.New(pool).ListCatalogSummary(ctx)
 	if err != nil {
 		return err
@@ -452,4 +481,65 @@ func runRegistry(ctx context.Context, args []string, stdout, logOut io.Writer) e
 		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\n", r.ModelKey, r.Task, r.CatalogStatus, r.LicenseCommercialUse, r.ActiveVersions)
 	}
 	return tw.Flush()
+}
+
+// errHubProblems makes `registry hub-check` exit non-zero when the catalog
+// disagrees with the Hub, so a catalog maintainer notices.
+var errHubProblems = errors.New("katalog Hugging Face ile uyuşmuyor ya da kontrol tamamlanamadı")
+
+// runHubCheck compares every active catalog model (or one) with the Hub.
+func runHubCheck(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, keys []string, stdout io.Writer) error {
+	client, err := hfhub.New(cfg.Registry.HFEndpoint, version.Version, nil)
+	if err != nil {
+		return err
+	}
+	q := dbgen.New(pool)
+	if len(keys) == 0 {
+		rows, err := q.ListCatalogSummary(ctx)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			if r.CatalogStatus == "active" {
+				keys = append(keys, r.ModelKey)
+			}
+		}
+	}
+
+	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(tw, "MODEL\tSÜRÜM\tSONUÇ\tAYRINTI")
+	problems := false
+	for _, key := range keys {
+		m, err := q.GetCatalogModel(ctx, key)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("%q anahtarlı bir model katalogda yok", key)
+		}
+		if err != nil {
+			return err
+		}
+		outcomes, err := registry.CheckHub(ctx, q, client, m.ID)
+		if err != nil {
+			return err
+		}
+		for _, o := range outcomes {
+			detail := o.Error
+			for i, issue := range o.Issues {
+				if i > 0 {
+					detail += ", "
+				}
+				detail += issue.Path + ": " + issue.Kind
+			}
+			if o.Status != registry.HubVerified {
+				problems = true
+			}
+			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", key, o.Version, o.Status, detail)
+		}
+	}
+	if err := tw.Flush(); err != nil {
+		return err
+	}
+	if problems {
+		return errHubProblems
+	}
+	return nil
 }

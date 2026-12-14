@@ -132,13 +132,13 @@ func TestMigrationsUpDownUpRoundTrip(t *testing.T) {
 	if err := m.Up(ctx, logger); err != nil {
 		t.Fatalf("up: %v", err)
 	}
-	want := "model_versions,models,settings,system_events,users"
+	want := "model_version_hub_checks,model_versions,models,settings,system_events,users"
 	if got := strings.Join(tableNames(t, pool), ","); got != want {
 		t.Fatalf("up sonrası tablolar = %q, beklenen %q", got, want)
 	}
 	v, err := m.Version(ctx)
-	if err != nil || v != 2 {
-		t.Fatalf("sürüm = %d (%v), beklenen 2", v, err)
+	if err != nil || v != 3 {
+		t.Fatalf("sürüm = %d (%v), beklenen 3", v, err)
 	}
 
 	// İkinci Up hiçbir şey yapmamalı (idempotent).
@@ -162,7 +162,7 @@ func TestMigrationsUpDownUpRoundTrip(t *testing.T) {
 		t.Fatalf("yeniden up: %v", err)
 	}
 	states, err := m.Status(ctx)
-	if err != nil || len(states) != 2 || !states[0].Applied || !states[1].Applied {
+	if err != nil || len(states) != 3 || !states[0].Applied || !states[1].Applied || !states[2].Applied {
 		t.Fatalf("durum = %+v (%v)", states, err)
 	}
 }

@@ -233,6 +233,37 @@ paths:
                 $ref: "#/components/schemas/ModelDetailResponse"
         default:
           $ref: "#/components/responses/Error"
+  /models/{key}/hub-check:
+    post:
+      operationId: checkModelHub
+      tags: [models]
+      summary: Modeli Hugging Face Hub ile karşılaştırır
+      description: |
+        Modelin etkin sürümlerini, katalogdaki sabit revizyonda Hugging Face Hub'dan sorgular:
+        dosyaların varlığı, boyutu ve (LFS dosyalarında) SHA-256'sı katalogla karşılaştırılır;
+        erişim onayı, indirme/beğeni sayısı ve Hub'daki lisans etiketi kaydedilir (ADR-027).
+        Hub verisi katalogu değiştirmez. Hub'a ulaşılamazsa son sonuç korunur ve sürümün
+        `hub.last_error` alanı dolar; yanıt yine 200'dür. Yanıt, güncellenmiş model ayrıntısıdır.
+        Kontrol açılışta kendiliğinden çalışmaz; uygulama Hub'a erişmeden de çalışır.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+      responses:
+        "200":
+          description: Kontrol yapıldı; güncellenmiş model ayrıntısı
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDetailResponse"
+        default:
+          $ref: "#/components/responses/Error"
   /events:
     get:
       operationId: streamEvents
@@ -702,6 +733,90 @@ components:
           description: Katalogda belirtilmişse
         trust_remote_code:
           type: boolean
+    HubCheckStatus:
+      type: string
+      enum: [verified, mismatch, revision_not_found, repository_unavailable]
+      description: |
+        verified: katalogdaki bütün dosyalar revizyonda var ve boyut/özetler uyuşuyor ·
+        mismatch: en az bir dosya eksik ya da farklı · revision_not_found: depo var, sabit commit yok ·
+        repository_unavailable: depo yok ya da herkese açık değil (Hub ikisini ayırt etmez)
+    HubGated:
+      type: string
+      enum: [none, auto, manual]
+      x-enum-varnames: [GatedNone, GatedAuto, GatedManual]
+      description: "none: herkese açık · auto: lisans onayıyla anında erişim · manual: yazar onayı gerekir"
+    HubIssue:
+      type: object
+      additionalProperties: false
+      required: [path, kind]
+      properties:
+        path:
+          type: string
+        kind:
+          type: string
+          enum: [missing_on_hub, size_mismatch, sha256_mismatch]
+        catalog_size:
+          type: integer
+          format: int64
+        hub_size:
+          type: integer
+          format: int64
+        catalog_sha256:
+          type: string
+        hub_sha256:
+          type: string
+    HubCheck:
+      type: object
+      additionalProperties: false
+      required: [stale, last_attempt_at, issues]
+      description: |
+        Sürümün son Hugging Face Hub kontrolü. `status` yoksa hiçbir kontrol tamamlanmadı
+        (yalnızca başarısız denemeler var). `stale`: kontrolden sonra katalogdaki revizyon ya da
+        dosya listesi değişti; sonuç artık bu sürümü anlatmıyor.
+      properties:
+        status:
+          $ref: "#/components/schemas/HubCheckStatus"
+        stale:
+          type: boolean
+        checked_at:
+          type: string
+          format: date-time
+          description: Son tamamlanan kontrol
+        last_attempt_at:
+          type: string
+          format: date-time
+        last_error:
+          type: string
+          description: Son deneme tamamlanamadıysa (ağ, hız sınırı) nedeni
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/HubIssue"
+        gated:
+          $ref: "#/components/schemas/HubGated"
+        downloads:
+          type: integer
+          format: int64
+          description: Hub'ın bildirdiği son 30 günlük indirme sayısı
+        likes:
+          type: integer
+          format: int64
+        last_modified:
+          type: string
+          format: date-time
+          description: Deponun son değişikliği (katalogdaki revizyonun değil)
+        pipeline_tag:
+          type: string
+        library_name:
+          type: string
+        license:
+          type: string
+          description: Model kartındaki lisans etiketi (ör. mit, other)
+        license_matches:
+          type: boolean
+          description: |
+            Katalogdaki SPDX kimliğiyle Hub etiketi uyuşuyor mu. Katalog `LicenseRef-…` kullanıyorsa
+            ya da Hub `other` diyorsa karşılaştırılamaz ve alan yazılmaz.
     ModelVersionDetail:
       type: object
       additionalProperties: false
@@ -740,6 +855,9 @@ components:
           format: int64
         trust_remote_code:
           type: boolean
+        hub:
+          $ref: "#/components/schemas/HubCheck"
+          description: Son Hugging Face Hub kontrolü; hiç denenmediyse yok
     ModelSummary:
       type: object
       additionalProperties: false

@@ -385,6 +385,50 @@
       "syncedAt": "Last synced with catalog: {date}",
       "catalogFile": "Catalog file",
       "external": "(opens in a new tab)"
+    },
+    "hub": {
+      "title": "Hugging Face",
+      "explain": "Catalog files are compared with Hugging Face at the pinned revision. The catalog is not changed; only differences are shown.",
+      "check": "Compare with Hugging Face",
+      "checking": "Comparing…",
+      "checkFailed": "Comparison failed: {error}",
+      "checkedAt": "Last checked {when}",
+      "lastError": "Last attempt ({when}) did not complete: {error}",
+      "access": "Access",
+      "license": "Hub license tag",
+      "licenseMismatch": "Does not match the catalog license; the catalog prevails.",
+      "downloads": "Downloads (30 days)",
+      "likes": "Likes",
+      "lastModified": "Repository last modified",
+      "status": {
+        "verified": "Matches the Hub",
+        "mismatch": "Differs from the Hub",
+        "revision_not_found": "Revision not found",
+        "repository_unavailable": "Repository unavailable",
+        "unchecked": "Not checked",
+        "stale": "Result outdated"
+      },
+      "help": {
+        "verified": "Every catalog file exists at this revision; sizes and checksums match.",
+        "mismatch": "At least one catalog file is missing or different at this revision. Downloads would fail; the catalog needs fixing.",
+        "revision_not_found": "The repository exists but the catalog's commit does not (deleted or mistyped).",
+        "repository_unavailable": "The repository does not exist or is not public; Hugging Face does not say which.",
+        "unchecked": "This version has not been compared with Hugging Face yet.",
+        "stale": "The catalog's revision or file list changed after the check; compare again."
+      },
+      "gated": {
+        "none": "Public",
+        "auto": "License acceptance required (instant)",
+        "manual": "Author approval required"
+      },
+      "issues": {
+        "title": "Differences",
+        "missing_on_hub": "missing on the Hub",
+        "size_mismatch": "size differs",
+        "sha256_mismatch": "SHA-256 differs",
+        "sizes": "Catalog {catalog} · Hub {hub}",
+        "hubSha": "Hub: {sha}"
+      }
     }
   }
 }

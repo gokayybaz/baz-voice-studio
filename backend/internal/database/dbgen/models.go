@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Model struct {
@@ -52,6 +53,24 @@ type ModelVersion struct {
 	CatalogStatus     string          `json:"catalog_status"`
 	CreatedAt         time.Time       `json:"created_at"`
 	UpdatedAt         time.Time       `json:"updated_at"`
+}
+
+type ModelVersionHubCheck struct {
+	ModelVersionID  uuid.UUID          `json:"model_version_id"`
+	Status          *string            `json:"status"`
+	CheckedAt       pgtype.Timestamptz `json:"checked_at"`
+	CheckedRevision *string            `json:"checked_revision"`
+	CheckedFiles    []byte             `json:"checked_files"`
+	Issues          json.RawMessage    `json:"issues"`
+	Gated           *string            `json:"gated"`
+	Downloads       *int64             `json:"downloads"`
+	Likes           *int64             `json:"likes"`
+	LastModified    pgtype.Timestamptz `json:"last_modified"`
+	PipelineTag     *string            `json:"pipeline_tag"`
+	LibraryName     *string            `json:"library_name"`
+	HubLicense      *string            `json:"hub_license"`
+	LastAttemptAt   time.Time          `json:"last_attempt_at"`
+	LastError       *string            `json:"last_error"`
 }
 
 type Setting struct {

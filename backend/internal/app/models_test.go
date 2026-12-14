@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database/dbgen"
 )
@@ -21,6 +24,7 @@ type fakeModels struct {
 	versions []dbgen.ListActiveVersionsForModelsRow
 	detail   *dbgen.Model
 	detailV  []dbgen.ModelVersion
+	hubs     []dbgen.ListHubChecksForModelRow
 	err      error
 
 	lastParams dbgen.ListCatalogModelsParams
@@ -51,8 +55,16 @@ func (f *fakeModels) ListModelVersions(context.Context, uuid.UUID) ([]dbgen.Mode
 	return f.detailV, f.err
 }
 
+func (f *fakeModels) ListHubChecksForModel(context.Context, uuid.UUID) ([]dbgen.ListHubChecksForModelRow, error) {
+	if f.hubs == nil {
+		return []dbgen.ListHubChecksForModelRow{}, f.err
+	}
+	return f.hubs, f.err
+}
+
 var (
 	modelID      = uuid.MustParse("01a27121-0000-7000-8000-0000000000aa")
+	v2ID         = uuid.MustParse("01a27121-0000-7000-8000-0000000000bb")
 	licenseSrc   = json.RawMessage(`{"url":"https://huggingface.co/coqui/XTTS-v2","checked_at":"2026-12-14"}`)
 	description  = json.RawMessage(`{"tr":"Türkçe açıklama","en":"English description"}`)
 	languages    = json.RawMessage(`[{"code":"tr","support":"official"},{"code":"en","support":"official"}]`)
@@ -88,6 +100,7 @@ func sampleModels() *fakeModels {
 				CatalogStatus: "removed", // eski sürüm: ayrıntıda durumuyla görünür
 			},
 			{
+				ID:      v2ID,
 				ModelID: modelID, Version: "v2.0", SourceType: "huggingface", SourceRepository: "coqui/XTTS-v2",
 				SourceRevision: revision, DownloadSizeBytes: 2_086_564_978, Languages: languages, Devices: devices,
 				Files:           json.RawMessage(`[{"path":"model.pth","size_bytes":1867929118,"sha256":"` + strings.Repeat("c", 64) + `"}]`),
@@ -221,5 +234,95 @@ func TestModelRoutesNeedStore(t *testing.T) {
 	rec := serve(t, Deps{}, "/models")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("depo olmadan /models bağlanmamalı: %d", rec.Code)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+type modelsHubFunc func(ctx context.Context, id uuid.UUID) error
+
+func (f modelsHubFunc) CheckHub(ctx context.Context, id uuid.UUID) error { return f(ctx, id) }
+
+func TestModelDetailIncludesHubCheck(t *testing.T) {
+	store := sampleModels()
+	checked := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	store.hubs = []dbgen.ListHubChecksForModelRow{{
+		ModelVersionID: v2ID, Version: "v2.0",
+		Status:        ptr("mismatch"),
+		CheckedAt:     pgtype.Timestamptz{Time: checked, Valid: true},
+		Issues:        json.RawMessage(`[{"path":"model.pth","kind":"size_mismatch","catalog_size":1,"hub_size":2}]`),
+		Gated:         ptr("manual"),
+		Downloads:     ptr(int64(4_334_955)),
+		HubLicense:    ptr("other"),
+		LastAttemptAt: checked.Add(time.Hour),
+		LastError:     ptr("hub HTTP 429: Too many requests"),
+	}}
+	rec := serve(t, Deps{Models: store}, "/models/xtts-v2")
+	body := rec.Body.String()
+	for _, want := range []string{`"status":"mismatch"`, `"kind":"size_mismatch"`, `"gated":"manual"`,
+		`"last_error":"hub HTTP 429`, `"stale":false`, `"license":"other"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("yanıtta %s yok: %s", want, body)
+		}
+	}
+	// "other" katalogla karşılaştırılamaz: alan yazılmaz.
+	if strings.Contains(body, "license_matches") {
+		t.Errorf("karşılaştırılamayan lisans için license_matches yazıldı")
+	}
+	// Kontrol edilmemiş sürüm (v1.0): hub alanı yok.
+	if strings.Count(body, `"hub":`) != 1 {
+		t.Errorf("hub sayısı = %d", strings.Count(body, `"hub":`))
+	}
+
+	// Yalnızca başarısız deneme: durum yok, hata var — yine sözleşmeye uyar.
+	store.hubs = []dbgen.ListHubChecksForModelRow{{ModelVersionID: v2ID, Version: "v2.0",
+		Issues: json.RawMessage(`[]`), LastAttemptAt: checked, LastError: ptr("ulaşılamadı")}}
+	if rec = serve(t, Deps{Models: store}, "/models/xtts-v2"); strings.Contains(rec.Body.String(), `"status":`) {
+		t.Errorf("tamamlanmamış kontrolde durum yazıldı: %s", rec.Body.String())
+	}
+}
+
+func TestModelHubCheckRoute(t *testing.T) {
+	store := sampleModels()
+	var checked []uuid.UUID
+	hub := modelsHubFunc(func(_ context.Context, id uuid.UUID) error {
+		checked = append(checked, id)
+		store.hubs = []dbgen.ListHubChecksForModelRow{{ModelVersionID: v2ID, Version: "v2.0",
+			Status: ptr("verified"), CheckedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true},
+			Issues: json.RawMessage(`[]`), LastAttemptAt: time.Now()}}
+		return nil
+	})
+
+	rec := serveMethod(t, Deps{Models: store, ModelHub: hub}, http.MethodPost, "/models/xtts-v2/hub-check")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"verified"`) {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if len(checked) != 1 || checked[0] != modelID {
+		t.Errorf("kontrol edilen = %v", checked)
+	}
+
+	// Olmayan model: kontrol çalışmaz.
+	rec = serveMethod(t, Deps{Models: store, ModelHub: hub}, http.MethodPost, "/models/yok/hub-check")
+	if rec.Code != http.StatusNotFound || len(checked) != 1 {
+		t.Errorf("olmayan model: status=%d, kontrol=%d", rec.Code, len(checked))
+	}
+
+	// Kayıt yazılamazsa 503, iç hata metni sızmaz.
+	failing := modelsHubFunc(func(context.Context, uuid.UUID) error { return errors.New("gizli ayrıntı") })
+	rec = serveMethod(t, Deps{Models: store, ModelHub: failing}, http.MethodPost, "/models/xtts-v2/hub-check")
+	if rec.Code != http.StatusServiceUnavailable || strings.Contains(rec.Body.String(), "gizli") {
+		t.Errorf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	// Denetleyici yoksa uç bağlanmaz; GET ile çağrılamaz.
+	if rec = serveMethod(t, Deps{Models: store}, http.MethodPost, "/models/xtts-v2/hub-check"); rec.Code == http.StatusOK {
+		t.Errorf("denetleyici olmadan uç bağlandı")
+	}
+	// GET sözleşmede yok: doğrulayıcı olmadan, doğrudan çağrılır.
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8410/api/v1/models/xtts-v2/hub-check", nil)
+	raw := httptest.NewRecorder()
+	New(testConfig(t), slog.New(slog.DiscardHandler), Deps{Models: store, ModelHub: hub}).Handler().ServeHTTP(raw, req)
+	if raw.Code != http.StatusMethodNotAllowed || len(checked) != 1 {
+		t.Errorf("GET: status=%d, kontrol=%d", raw.Code, len(checked))
 	}
 }

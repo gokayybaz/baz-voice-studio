@@ -109,3 +109,17 @@ test("Model Kaşifi gerçek katalogu ve ayrıntıyı gösterir", async ({ page }
   await page.goto("/models/explore?device=mps");
   await expect(page.getByText(tr.models.empty.deviceTitle)).toBeVisible();
 });
+
+test("Hugging Face kontrolü çalışır; Hub'a ulaşılamasa da sonuç kaydedilir", async ({
+  request,
+}) => {
+  // Ağ erişimi CI'da garanti değil: ya tamamlanmış bir sonuç ya da kayıtlı bir hata beklenir.
+  const res = await request.post(`${API}/models/xtts-v2/hub-check`);
+  expect(res.status()).toBe(200);
+  const hub = (await res.json()).data.versions.find(
+    (v: { catalog_status: string }) => v.catalog_status === "active",
+  ).hub as { status?: string; last_error?: string; stale: boolean };
+  expect(hub.status !== undefined || hub.last_error !== undefined).toBe(true);
+  if (hub.status) expect(hub.status).toBe("verified"); // repodaki katalog Hub ile uyuşuyor
+  expect(hub.stale).toBe(false);
+});

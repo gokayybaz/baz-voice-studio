@@ -14,11 +14,11 @@ import {
 import { renderWithQuery } from "@/test/system";
 import { useUiStore } from "@/stores/ui";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), hubCheck: vi.fn() }));
 
 vi.mock("@/lib/api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof ApiClientModule>();
-  return { ...actual, fetchModels: api.list, fetchModel: api.detail };
+  return { ...actual, fetchModels: api.list, fetchModel: api.detail, checkModelHub: api.hubCheck };
 });
 
 // Gerçek yönlendirici yok: useSearchParams adres çubuğunu, replaceState'i izleyerek okur.
@@ -310,5 +310,100 @@ describe("ModelExplorer", () => {
     expect(
       within(screen.getByLabelText("Language")).getByRole("option", { name: "Turkish" }),
     ).toBeInTheDocument();
+  });
+
+  describe("Hugging Face karşılaştırması", () => {
+    it("hiç kontrol edilmemiş sürüm için bunu söyler; karşılaştırma sonucu panele yazılır", async () => {
+      const user = userEvent.setup();
+      api.hubCheck.mockResolvedValue({
+        ...xttsDetail,
+        versions: [
+          {
+            ...xttsDetail.versions[0]!,
+            hub: {
+              status: "verified",
+              stale: false,
+              checked_at: new Date().toISOString(),
+              last_attempt_at: new Date().toISOString(),
+              issues: [],
+              gated: "none",
+              downloads: 4_334_955,
+              license: "other",
+            },
+          },
+        ],
+      });
+      setUrl("?model=xtts-v2");
+      renderWithQuery(<ModelExplorer />);
+      const panel = await screen.findByRole("dialog");
+      await within(panel).findByRole("heading", { name: "XTTS-v2" });
+      expect(within(panel).getByText("Kontrol edilmedi")).toBeInTheDocument();
+
+      await user.click(within(panel).getByRole("button", { name: "Hugging Face ile karşılaştır" }));
+      expect(api.hubCheck).toHaveBeenCalledWith("xtts-v2");
+      expect(await within(panel).findByText("Hub ile uyuşuyor")).toBeInTheDocument();
+      expect(within(panel).getByText("4.334.955")).toBeInTheDocument();
+      expect(within(panel).getByText("Herkese açık")).toBeInTheDocument();
+      // "other" etiketi karşılaştırılamaz: uyuşmazlık uyarısı yok.
+      expect(within(panel).queryByText(/Katalogdaki lisansla uyuşmuyor/)).not.toBeInTheDocument();
+    });
+
+    it("farkları, erişim onayını, lisans uyuşmazlığını ve son hatayı gösterir", async () => {
+      serveCatalog([toSummary(fictionalDetail)]);
+      setUrl("?model=ornek-ayirici");
+      renderWithQuery(<ModelExplorer />);
+      const panel = await screen.findByRole("dialog");
+      const v2 = (await waitFor(() => {
+        const el = panel.querySelector("[data-version=v2]");
+        if (!el) throw new Error("v2 yok");
+        return el;
+      })) as HTMLElement;
+
+      expect(within(v2).getByText("Hub ile uyuşmuyor")).toBeInTheDocument();
+      const issues = within(v2).getByRole("list", { name: "Farklar" });
+      expect(issues).toHaveTextContent("model.bin — boyut farklı");
+      expect(issues).toHaveTextContent("Katalog 350 MB · Hub 351 MB");
+      expect(within(v2).getByText("Yazar onayı gerekiyor")).toBeInTheDocument();
+      expect(within(v2).getByText(/Katalogdaki lisansla uyuşmuyor/)).toBeInTheDocument();
+      expect(within(v2).getByRole("note")).toHaveTextContent("hub HTTP 429: Too many requests");
+      // Kaldırılmış ve hiç kontrol edilmemiş sürümde Hub bölümü yok.
+      const v1 = panel.querySelector("[data-version=v1]") as HTMLElement;
+      expect(v1.querySelector("[data-hub]")).toBeNull();
+    });
+
+    it("eski sonucu, ne dediğinden bağımsız olarak eski diye gösterir", async () => {
+      api.detail.mockResolvedValue({
+        ...whisperDetail,
+        versions: [
+          {
+            ...whisperDetail.versions[0]!,
+            hub: { ...whisperDetail.versions[0]!.hub!, stale: true },
+          },
+        ],
+      });
+      setUrl("?model=whisper-large-v3-turbo");
+      renderWithQuery(<ModelExplorer />);
+      const panel = await screen.findByRole("dialog");
+      expect(await within(panel).findByText("Sonuç eski")).toBeInTheDocument();
+      expect(within(panel).queryByText("Hub ile uyuşuyor")).not.toBeInTheDocument();
+    });
+
+    it("istek başarısız olursa nedenini duyurur, düğme yeniden kullanılabilir", async () => {
+      const user = userEvent.setup();
+      api.hubCheck.mockRejectedValue(
+        new ApiError("Model kataloğu okunamadı.", 503, "SERVICE_UNAVAILABLE"),
+      );
+      setUrl("?model=xtts-v2");
+      renderWithQuery(<ModelExplorer />);
+      const panel = await screen.findByRole("dialog");
+      const button = await within(panel).findByRole("button", {
+        name: "Hugging Face ile karşılaştır",
+      });
+      await user.click(button);
+      expect(
+        await within(panel).findByText("Karşılaştırma yapılamadı: Model kataloğu okunamadı."),
+      ).toBeInTheDocument();
+      expect(button).toBeEnabled();
+    });
   });
 });

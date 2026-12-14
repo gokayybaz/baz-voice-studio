@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   createApiClient,
+  checkModelHub,
   DEFAULT_API_URL,
   fetchModel,
   fetchModels,
@@ -130,5 +131,16 @@ describe("fetchModel", () => {
     );
     expect((fetchMock.mock.calls[0]?.[0] as Request).url).toBe(`${DEFAULT_API_URL}/models/a%2Fb`);
     expect(error).toMatchObject({ status: 404, code: "NOT_FOUND" });
+  });
+});
+
+describe("checkModelHub", () => {
+  it("POST ile çağırır ve güncellenmiş ayrıntıyı döndürür", async () => {
+    const fetchMock = mockFetch(200, { data: { key: "xtts-v2" }, meta: { request_id: "h1" } });
+    const result = await checkModelHub("xtts-v2", createApiClient({ fetch: fetchMock }));
+    const request = fetchMock.mock.calls[0]?.[0] as Request;
+    expect(request.method).toBe("POST");
+    expect(request.url).toBe(`${DEFAULT_API_URL}/models/xtts-v2/hub-check`);
+    expect(result).toEqual({ key: "xtts-v2" });
   });
 });

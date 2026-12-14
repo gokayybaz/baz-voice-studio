@@ -68,7 +68,12 @@ func testConfig(t *testing.T) config.Config {
 
 func serve(t *testing.T, deps Deps, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8410/api/v1"+path, nil)
+	return serveMethod(t, deps, http.MethodGet, path)
+}
+
+func serveMethod(t *testing.T, deps Deps, method, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, "http://127.0.0.1:8410/api/v1"+path, nil)
 	rec := httptest.NewRecorder()
 	New(testConfig(t), slog.New(slog.DiscardHandler), deps).Handler().ServeHTTP(rec, req)
 	v := contracttest.Load(t, publicContract)

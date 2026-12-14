@@ -158,22 +158,22 @@ func (e DeviceBackend) Valid() bool {
 
 // Defines values for DeviceStatus.
 const (
-	Claimed     DeviceStatus = "claimed"
-	Unsupported DeviceStatus = "unsupported"
-	Untested    DeviceStatus = "untested"
-	Verified    DeviceStatus = "verified"
+	DeviceStatusClaimed     DeviceStatus = "claimed"
+	DeviceStatusUnsupported DeviceStatus = "unsupported"
+	DeviceStatusUntested    DeviceStatus = "untested"
+	DeviceStatusVerified    DeviceStatus = "verified"
 )
 
 // Valid indicates whether the value is a known member of the DeviceStatus enum.
 func (e DeviceStatus) Valid() bool {
 	switch e {
-	case Claimed:
+	case DeviceStatusClaimed:
 		return true
-	case Unsupported:
+	case DeviceStatusUnsupported:
 		return true
-	case Untested:
+	case DeviceStatusUntested:
 		return true
-	case Verified:
+	case DeviceStatusVerified:
 		return true
 	default:
 		return false
@@ -234,6 +234,72 @@ func (e HealthStatus) Valid() bool {
 	case HealthStatusDown:
 		return true
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HubCheckStatus.
+const (
+	HubCheckStatusMismatch              HubCheckStatus = "mismatch"
+	HubCheckStatusRepositoryUnavailable HubCheckStatus = "repository_unavailable"
+	HubCheckStatusRevisionNotFound      HubCheckStatus = "revision_not_found"
+	HubCheckStatusVerified              HubCheckStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the HubCheckStatus enum.
+func (e HubCheckStatus) Valid() bool {
+	switch e {
+	case HubCheckStatusMismatch:
+		return true
+	case HubCheckStatusRepositoryUnavailable:
+		return true
+	case HubCheckStatusRevisionNotFound:
+		return true
+	case HubCheckStatusVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HubGated.
+const (
+	GatedAuto   HubGated = "auto"
+	GatedManual HubGated = "manual"
+	GatedNone   HubGated = "none"
+)
+
+// Valid indicates whether the value is a known member of the HubGated enum.
+func (e HubGated) Valid() bool {
+	switch e {
+	case GatedAuto:
+		return true
+	case GatedManual:
+		return true
+	case GatedNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HubIssueKind.
+const (
+	MissingOnHub   HubIssueKind = "missing_on_hub"
+	Sha256Mismatch HubIssueKind = "sha256_mismatch"
+	SizeMismatch   HubIssueKind = "size_mismatch"
+)
+
+// Valid indicates whether the value is a known member of the HubIssueKind enum.
+func (e HubIssueKind) Valid() bool {
+	switch e {
+	case MissingOnHub:
+		return true
+	case Sha256Mismatch:
+		return true
+	case SizeMismatch:
 		return true
 	default:
 		return false
@@ -521,6 +587,65 @@ type HealthResponse struct {
 // HealthStatus defines model for HealthStatus.
 type HealthStatus string
 
+// HubCheck Sürümün son Hugging Face Hub kontrolü. `status` yoksa hiçbir kontrol tamamlanmadı
+// (yalnızca başarısız denemeler var). `stale`: kontrolden sonra katalogdaki revizyon ya da
+// dosya listesi değişti; sonuç artık bu sürümü anlatmıyor.
+type HubCheck struct {
+	// CheckedAt Son tamamlanan kontrol
+	CheckedAt *time.Time `json:"checked_at,omitempty"`
+
+	// Downloads Hub'ın bildirdiği son 30 günlük indirme sayısı
+	Downloads *int64 `json:"downloads,omitempty"`
+
+	// Gated none: herkese açık · auto: lisans onayıyla anında erişim · manual: yazar onayı gerekir
+	Gated         *HubGated  `json:"gated,omitempty"`
+	Issues        []HubIssue `json:"issues"`
+	LastAttemptAt time.Time  `json:"last_attempt_at"`
+
+	// LastError Son deneme tamamlanamadıysa (ağ, hız sınırı) nedeni
+	LastError *string `json:"last_error,omitempty"`
+
+	// LastModified Deponun son değişikliği (katalogdaki revizyonun değil)
+	LastModified *time.Time `json:"last_modified,omitempty"`
+	LibraryName  *string    `json:"library_name,omitempty"`
+
+	// License Model kartındaki lisans etiketi (ör. mit, other)
+	License *string `json:"license,omitempty"`
+
+	// LicenseMatches Katalogdaki SPDX kimliğiyle Hub etiketi uyuşuyor mu. Katalog `LicenseRef-…` kullanıyorsa
+	// ya da Hub `other` diyorsa karşılaştırılamaz ve alan yazılmaz.
+	LicenseMatches *bool   `json:"license_matches,omitempty"`
+	Likes          *int64  `json:"likes,omitempty"`
+	PipelineTag    *string `json:"pipeline_tag,omitempty"`
+	Stale          bool    `json:"stale"`
+
+	// Status verified: katalogdaki bütün dosyalar revizyonda var ve boyut/özetler uyuşuyor ·
+	// mismatch: en az bir dosya eksik ya da farklı · revision_not_found: depo var, sabit commit yok ·
+	// repository_unavailable: depo yok ya da herkese açık değil (Hub ikisini ayırt etmez)
+	Status *HubCheckStatus `json:"status,omitempty"`
+}
+
+// HubCheckStatus verified: katalogdaki bütün dosyalar revizyonda var ve boyut/özetler uyuşuyor ·
+// mismatch: en az bir dosya eksik ya da farklı · revision_not_found: depo var, sabit commit yok ·
+// repository_unavailable: depo yok ya da herkese açık değil (Hub ikisini ayırt etmez)
+type HubCheckStatus string
+
+// HubGated none: herkese açık · auto: lisans onayıyla anında erişim · manual: yazar onayı gerekir
+type HubGated string
+
+// HubIssue defines model for HubIssue.
+type HubIssue struct {
+	CatalogSha256 *string      `json:"catalog_sha256,omitempty"`
+	CatalogSize   *int64       `json:"catalog_size,omitempty"`
+	HubSha256     *string      `json:"hub_sha256,omitempty"`
+	HubSize       *int64       `json:"hub_size,omitempty"`
+	Kind          HubIssueKind `json:"kind"`
+	Path          string       `json:"path"`
+}
+
+// HubIssueKind defines model for HubIssue.Kind.
+type HubIssueKind string
+
 // LanguageSupport official: model yazarının kartında listeleniyor · community: üçüncü taraf ince ayarı ·
 // experimental: çalışabilir ama yazar listelemiyor · unverified: iddia var, kaynak doğrulanmadı
 type LanguageSupport string
@@ -658,12 +783,15 @@ type ModelTask string
 
 // ModelVersionDetail defines model for ModelVersionDetail.
 type ModelVersionDetail struct {
-	Capabilities      []string        `json:"capabilities"`
-	CatalogStatus     CatalogStatus   `json:"catalog_status"`
-	Devices           ModelDevices    `json:"devices"`
-	DownloadSizeBytes int64           `json:"download_size_bytes"`
-	Files             []ModelFile     `json:"files"`
-	Languages         []ModelLanguage `json:"languages"`
+	Capabilities      []string      `json:"capabilities"`
+	CatalogStatus     CatalogStatus `json:"catalog_status"`
+	Devices           ModelDevices  `json:"devices"`
+	DownloadSizeBytes int64         `json:"download_size_bytes"`
+	Files             []ModelFile   `json:"files"`
+
+	// Hub Son Hugging Face Hub kontrolü; hiç denenmediyse yok
+	Hub       *HubCheck       `json:"hub,omitempty"`
+	Languages []ModelLanguage `json:"languages"`
 
 	// LanguagesSource Dil listesinin kaynağı; elle eklenmiş modellerde bulunmayabilir
 	LanguagesSource *ClaimSource       `json:"languages_source,omitempty"`

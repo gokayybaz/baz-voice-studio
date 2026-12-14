@@ -30,11 +30,28 @@ type Store interface {
 	ListActiveVersionsForModels(ctx context.Context, modelIDs []uuid.UUID) ([]dbgen.ListActiveVersionsForModelsRow, error)
 	GetCatalogModel(ctx context.Context, modelKey string) (dbgen.Model, error)
 	ListModelVersions(ctx context.Context, modelID uuid.UUID) ([]dbgen.ModelVersion, error)
+	ListHubChecksForModel(ctx context.Context, modelID uuid.UUID) ([]dbgen.ListHubChecksForModelRow, error)
+}
+
+// HubChecker compares a model's active versions with the Hugging Face Hub and
+// stores the results (ADR-027). It returns an error only when storing fails;
+// Hub failures are recorded per version.
+type HubChecker interface {
+	CheckHub(ctx context.Context, modelID uuid.UUID) error
+}
+
+// HubCheckerFunc adapts a function to HubChecker.
+type HubCheckerFunc func(ctx context.Context, modelID uuid.UUID) error
+
+// CheckHub implements HubChecker.
+func (f HubCheckerFunc) CheckHub(ctx context.Context, modelID uuid.UUID) error {
+	return f(ctx, modelID)
 }
 
 // Handler exposes the catalog over HTTP.
 type Handler struct {
 	store  Store
+	hub    HubChecker
 	logger *slog.Logger
 }
 
@@ -43,10 +60,19 @@ func NewHandler(store Store, logger *slog.Logger) *Handler {
 	return &Handler{store: store, logger: logger}
 }
 
+// WithHubChecker enables POST /{key}/hub-check. Without it the route is not mounted.
+func (h *Handler) WithHubChecker(hub HubChecker) *Handler {
+	h.hub = hub
+	return h
+}
+
 // Routes mounts the routes (expected under /api/v1/models).
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/", h.list)
 	r.Get("/{key}", h.get)
+	if h.hub != nil {
+		r.Post("/{key}/hub-check", h.hubCheck)
+	}
 }
 
 var (
@@ -55,7 +81,7 @@ var (
 
 	// defaultDeviceStatus: without an explicit device_status, only models the
 	// author or BAZ vouch for are "compatible". Untested is not compatible.
-	defaultDeviceStatus = []string{string(apigen.Verified), string(apigen.Claimed)}
+	defaultDeviceStatus = []string{string(apigen.DeviceStatusVerified), string(apigen.DeviceStatusClaimed)}
 )
 
 const maxQueryLen = 100
@@ -241,31 +267,65 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+	m, ok := h.findModel(w, r)
+	if !ok {
+		return
+	}
+	h.writeDetail(w, r, m)
+}
+
+// hubCheck runs the Hub comparison for the model, then answers with the
+// refreshed detail. Hub failures are part of the detail (hub.last_error).
+func (h *Handler) hubCheck(w http.ResponseWriter, r *http.Request) {
+	m, ok := h.findModel(w, r)
+	if !ok {
+		return
+	}
+	if err := h.hub.CheckHub(r.Context(), m.ID); err != nil {
+		if r.Context().Err() != nil {
+			return // istemci vazgeçti
+		}
+		h.unavailable(w, r, err)
+		return
+	}
+	h.logger.InfoContext(r.Context(), "Hugging Face kontrolü yapıldı", "model", m.ModelKey)
+	h.writeDetail(w, r, m)
+}
+
+func (h *Handler) findModel(w http.ResponseWriter, r *http.Request) (dbgen.Model, bool) {
 	key := chi.URLParam(r, "key")
 	notFound := apierror.NotFound(fmt.Sprintf("%q anahtarlı bir model katalogda yok.", key))
 	if !keyPattern.MatchString(key) {
 		httpx.WriteError(w, r, h.logger, notFound)
-		return
+		return dbgen.Model{}, false
 	}
-
 	m, err := h.store.GetCatalogModel(r.Context(), key)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.WriteError(w, r, h.logger, notFound)
-		return
+		return m, false
 	}
 	if err != nil {
 		h.unavailable(w, r, err)
-		return
+		return m, false
 	}
+	return m, true
+}
+
+func (h *Handler) writeDetail(w http.ResponseWriter, r *http.Request, m dbgen.Model) {
 	vrows, err := h.store.ListModelVersions(r.Context(), m.ID)
 	if err != nil {
 		h.unavailable(w, r, err)
 		return
 	}
-
-	detail, err := toDetail(m, vrows)
+	hrows, err := h.store.ListHubChecksForModel(r.Context(), m.ID)
 	if err != nil {
-		httpx.WriteError(w, r, h.logger, apierror.Internal(fmt.Errorf("%s: %w", key, err)))
+		h.unavailable(w, r, err)
+		return
+	}
+
+	detail, err := toDetail(m, vrows, hrows)
+	if err != nil {
+		httpx.WriteError(w, r, h.logger, apierror.Internal(fmt.Errorf("%s: %w", m.ModelKey, err)))
 		return
 	}
 	httpx.WriteData(w, r, http.StatusOK, detail)
@@ -297,7 +357,11 @@ func toVersionSummary(v dbgen.ListActiveVersionsForModelsRow) (apigen.ModelVersi
 	return s, nil
 }
 
-func toDetail(m dbgen.Model, vrows []dbgen.ModelVersion) (apigen.ModelDetail, error) {
+func toDetail(m dbgen.Model, vrows []dbgen.ModelVersion, hrows []dbgen.ListHubChecksForModelRow) (apigen.ModelDetail, error) {
+	hubs := make(map[uuid.UUID]dbgen.ListHubChecksForModelRow, len(hrows))
+	for _, hr := range hrows {
+		hubs[hr.ModelVersionID] = hr
+	}
 	d := apigen.ModelDetail{
 		Key:           m.ModelKey,
 		Name:          m.Name,
@@ -355,7 +419,65 @@ func toDetail(m dbgen.Model, vrows []dbgen.ModelVersion) (apigen.ModelDetail, er
 			}
 			vd.LanguagesSource = &src
 		}
+		if hr, ok := hubs[v.ID]; ok {
+			hub, err := toHubCheck(hr, m.LicenseID)
+			if err != nil {
+				return d, fmt.Errorf("%s hub kontrolü: %w", v.Version, err)
+			}
+			vd.Hub = &hub
+		}
 		d.Versions = append(d.Versions, vd)
 	}
 	return d, nil
+}
+
+func toHubCheck(hr dbgen.ListHubChecksForModelRow, catalogLicense string) (apigen.HubCheck, error) {
+	hub := apigen.HubCheck{
+		Stale:         hr.Stale,
+		LastAttemptAt: hr.LastAttemptAt,
+		LastError:     hr.LastError,
+		Downloads:     hr.Downloads,
+		Likes:         hr.Likes,
+		PipelineTag:   hr.PipelineTag,
+		LibraryName:   hr.LibraryName,
+		License:       hr.HubLicense,
+	}
+	if err := json.Unmarshal(hr.Issues, &hub.Issues); err != nil {
+		return hub, err
+	}
+	if hr.Status != nil {
+		st := apigen.HubCheckStatus(*hr.Status)
+		hub.Status = &st
+	}
+	if hr.Gated != nil {
+		g := apigen.HubGated(*hr.Gated)
+		hub.Gated = &g
+	}
+	if hr.CheckedAt.Valid {
+		hub.CheckedAt = &hr.CheckedAt.Time
+	}
+	if hr.LastModified.Valid {
+		hub.LastModified = &hr.LastModified.Time
+	}
+	if hr.HubLicense != nil {
+		hub.LicenseMatches = licenseMatches(catalogLicense, *hr.HubLicense)
+	}
+	return hub, nil
+}
+
+// licenseMatches compares the catalog's SPDX id with the Hub's card tag.
+// nil when they cannot be compared: a LicenseRef-… id has no Hub tag, and
+// "other" or an empty tag says nothing.
+func licenseMatches(catalog, hub string) *bool {
+	hub = strings.ToLower(strings.TrimSpace(hub))
+	if strings.HasPrefix(catalog, "LicenseRef-") || hub == "" || hub == "other" || hub == "unknown" {
+		return nil
+	}
+	match := false
+	for _, tag := range strings.Split(hub, ",") {
+		if strings.EqualFold(strings.TrimSpace(tag), catalog) {
+			match = true
+		}
+	}
+	return &match
 }

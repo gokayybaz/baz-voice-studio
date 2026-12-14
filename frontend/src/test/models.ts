@@ -70,6 +70,21 @@ export const whisperDetail: Schemas["ModelDetail"] = {
       ],
       download_size_bytes: 1622443339,
       trust_remote_code: false,
+      hub: {
+        status: "verified",
+        stale: false,
+        checked_at: "2026-12-15T09:00:00Z",
+        last_attempt_at: "2026-12-15T09:00:00Z",
+        issues: [],
+        gated: "none",
+        downloads: 4_100_000,
+        likes: 2500,
+        last_modified: "2024-10-04T15:31:03Z",
+        pipeline_tag: "automatic-speech-recognition",
+        library_name: "transformers",
+        license: "mit",
+        license_matches: true,
+      },
     },
   ],
 };
@@ -174,6 +189,24 @@ export const fictionalDetail: Schemas["ModelDetail"] = {
       download_size_bytes: 350_000_000,
       parameter_count: 120_000_000,
       trust_remote_code: true,
+      hub: {
+        status: "mismatch",
+        stale: false,
+        checked_at: "2026-12-15T09:00:00Z",
+        last_attempt_at: "2026-12-15T10:00:00Z",
+        last_error: "hub HTTP 429: Too many requests",
+        issues: [
+          {
+            path: "model.bin",
+            kind: "size_mismatch",
+            catalog_size: 350_000_000,
+            hub_size: 351_000_000,
+          },
+        ],
+        gated: "manual",
+        license: "apache-2.0",
+        license_matches: false,
+      },
     },
   ],
 };
@@ -198,6 +231,7 @@ export function toSummary(detail: Schemas["ModelDetail"]): Schemas["ModelSummary
         download_size_bytes: v.download_size_bytes,
         trust_remote_code: v.trust_remote_code,
         ...(v.parameter_count ? { parameter_count: v.parameter_count } : {}),
+        // hub yalnızca ayrıntıda (ModelVersionDetail) yer alır.
       })),
   };
 }

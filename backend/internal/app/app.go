@@ -48,6 +48,9 @@ type Deps struct {
 	// Models reads the model catalog for /models (*dbgen.Queries). Without it
 	// the routes are not mounted.
 	Models models.Store
+	// ModelHub compares catalog versions with the Hugging Face Hub for
+	// POST /models/{key}/hub-check. Without it the route is not mounted.
+	ModelHub models.HubChecker
 }
 
 // PingFunc adapts a function to Pinger.
@@ -122,7 +125,7 @@ func (a *App) router(health *system.Service) http.Handler {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Route("/system", system.NewHandler(health, a.deps.Resources, a.deps.EngineInfo, a.logger).WithActivity(a.deps.Activity).Routes)
 		if a.deps.Models != nil {
-			r.Route("/models", models.NewHandler(a.deps.Models, a.logger).Routes)
+			r.Route("/models", models.NewHandler(a.deps.Models, a.logger).WithHubChecker(a.deps.ModelHub).Routes)
 		}
 		if a.deps.Resources != nil {
 			r.Method(http.MethodGet, "/events",

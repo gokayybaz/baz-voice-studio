@@ -59,6 +59,8 @@ erDiagram
 | Migration | Spike | İçerik |
 |-----------|-------|--------|
 | `00001_foundation.sql` | 01.05 | `set_updated_at()` tetikleyici fonksiyonu, `users`, `settings`, `system_events` |
+| `00002_model_registry.sql` | 02.01 | `models`, `model_versions`: YAML kataloğun veritabanı kopyası; katalogdan çıkan kayıt `catalog_status = 'removed'` olur (ADR-024) |
+| `00003_model_hub_checks.sql` | 02.04 | `model_version_hub_checks`: sürüm başına son Hugging Face kontrolü (durum, farklar, erişim, sayılar), son deneme ve hatası; `checked_revision` + `checked_files` ile eski sonuç tespiti (ADR-027) |
 
 - `settings.user_id` boşsa ayar uygulama genelidir. `UNIQUE NULLS NOT DISTINCT (user_id, key)` sayesinde aynı anahtar için birden fazla genel kayıt oluşamaz.
 - `system_events` değiştirilemez bir olay kaydıdır, `updated_at` alanı yoktur. API açılış ve kapanışını (`api.started`, `api.stopped`) buraya yazar.
