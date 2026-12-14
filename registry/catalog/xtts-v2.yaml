@@ -1,0 +1,73 @@
+# XTTS-v2 — metinden sese (TTS) ve ses klonlama
+# Kaynak: model kartı, lisans dosyası ve Hugging Face API, 2026-12-14 tarihinde kontrol edildi.
+# Lisans ticari kullanıma izin vermez (Coqui Public Model License). Arayüz bunu açıkça göstermelidir.
+# Cihaz uyumluluğu BAZ'da henüz test edilmedi (Phase 02 runtime spike'ları).
+schema_version: 1
+key: xtts-v2
+name: XTTS-v2
+provider: Coqui
+task: tts
+description:
+  tr: Yaklaşık 6 saniyelik bir referans kayıtla ses klonlayabilen, 17 dilde konuşma üreten model. Diller arası klonlama destekler; 24 kHz çıktı.
+  en: Generates speech in 17 languages and clones a voice from a ~6-second reference clip. Supports cross-language cloning; 24 kHz output.
+homepage: https://huggingface.co/coqui/XTTS-v2
+license:
+  id: LicenseRef-CPML
+  name: Coqui Public Model License 1.0.0
+  url: https://coqui.ai/cpml
+  commercial_use: not_allowed
+  source:
+    url: https://huggingface.co/coqui/XTTS-v2/blob/6c2b0d75eae4b7047358e3b6bd9325f857d43f77/LICENSE.txt
+    checked_at: "2026-12-14"
+versions:
+  - version: v2.0
+    source:
+      type: huggingface
+      repository: coqui/XTTS-v2
+      revision: 6c2b0d75eae4b7047358e3b6bd9325f857d43f77
+    runtime: coqui-tts
+    capabilities: [voice_cloning, multilingual, cross_lingual]
+    trust_remote_code: false
+    devices:
+      mps: untested
+      mlx: untested
+      cuda: untested
+      cpu: untested
+    languages_source:
+      url: https://huggingface.co/coqui/XTTS-v2/blob/6c2b0d75eae4b7047358e3b6bd9325f857d43f77/README.md
+      checked_at: "2026-12-14"
+    languages:
+      - { code: "en", support: official }
+      - { code: "es", support: official }
+      - { code: "fr", support: official }
+      - { code: "de", support: official }
+      - { code: "it", support: official }
+      - { code: "pt", support: official }
+      - { code: "pl", support: official }
+      - { code: "tr", support: official }
+      - { code: "ru", support: official }
+      - { code: "nl", support: official }
+      - { code: "cs", support: official }
+      - { code: "ar", support: official }
+      - { code: "zh-cn", support: official }
+      - { code: "ja", support: official }
+      - { code: "hu", support: official }
+      - { code: "ko", support: official }
+      - { code: "hi", support: official }
+    files:
+      - path: config.json
+        size_bytes: 4368
+      - path: model.pth
+        size_bytes: 1867929118
+        sha256: c7ea20001c6a0a841c77e252d8409f6a74fb423e79b3206a0771ba5989776187
+      - path: dvae.pth
+        size_bytes: 210514388
+        sha256: b29bc227d410d4991e0a8c09b858f77415013eeb9fba9650258e96095557d97a
+      - path: mel_stats.pth
+        size_bytes: 1067
+        sha256: 1f69422a8a8f344c4fca2f0c6b8d41d2151d6615b7321e48e6bb15ae949b119c
+      - path: speakers_xtts.pth
+        size_bytes: 7754818
+        sha256: f0f6137c19a4eab0cbbe4c99b5babacf68b1746e50da90807708c10e645b943b
+      - path: vocab.json
+        size_bytes: 361219

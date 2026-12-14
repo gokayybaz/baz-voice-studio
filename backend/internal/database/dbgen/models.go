@@ -11,6 +11,49 @@ import (
 	"github.com/google/uuid"
 )
 
+type Model struct {
+	ID                   uuid.UUID       `json:"id"`
+	ModelKey             string          `json:"model_key"`
+	Name                 string          `json:"name"`
+	Provider             string          `json:"provider"`
+	Task                 string          `json:"task"`
+	Description          json.RawMessage `json:"description"`
+	Homepage             *string         `json:"homepage"`
+	LicenseID            string          `json:"license_id"`
+	LicenseName          string          `json:"license_name"`
+	LicenseUrl           string          `json:"license_url"`
+	LicenseCommercialUse string          `json:"license_commercial_use"`
+	LicenseSource        json.RawMessage `json:"license_source"`
+	Source               string          `json:"source"`
+	CatalogStatus        string          `json:"catalog_status"`
+	CatalogFile          string          `json:"catalog_file"`
+	ContentHash          string          `json:"content_hash"`
+	SyncedAt             time.Time       `json:"synced_at"`
+	CreatedAt            time.Time       `json:"created_at"`
+	UpdatedAt            time.Time       `json:"updated_at"`
+}
+
+type ModelVersion struct {
+	ID                uuid.UUID       `json:"id"`
+	ModelID           uuid.UUID       `json:"model_id"`
+	Version           string          `json:"version"`
+	SourceType        string          `json:"source_type"`
+	SourceRepository  string          `json:"source_repository"`
+	SourceRevision    string          `json:"source_revision"`
+	Files             json.RawMessage `json:"files"`
+	DownloadSizeBytes int64           `json:"download_size_bytes"`
+	Languages         json.RawMessage `json:"languages"`
+	LanguagesSource   []byte          `json:"languages_source"`
+	Devices           json.RawMessage `json:"devices"`
+	Runtime           string          `json:"runtime"`
+	Capabilities      []string        `json:"capabilities"`
+	ParameterCount    *int64          `json:"parameter_count"`
+	TrustRemoteCode   bool            `json:"trust_remote_code"`
+	CatalogStatus     string          `json:"catalog_status"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
+}
+
 type Setting struct {
 	ID        uuid.UUID       `json:"id"`
 	UserID    *uuid.UUID      `json:"user_id"`

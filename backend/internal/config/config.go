@@ -31,6 +31,14 @@ type Config struct {
 	Redis    RedisConfig
 	Worker   WorkerConfig
 	Engine   EngineConfig
+	Registry RegistryConfig
+}
+
+// RegistryConfig locates the curated model catalog (ADR-008).
+type RegistryConfig struct {
+	// Dir is the catalog directory. Empty: registry/catalog is looked up from
+	// the working directory and its parent.
+	Dir string `env:"BAZ_REGISTRY_DIR"`
 }
 
 // EngineConfig configures access to the Python AI engine.

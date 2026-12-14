@@ -1,9 +1,9 @@
 # Proje Durumu — BAZ Voice Studio
 
-**Son güncelleme:** 2026-12-13
-**Aktif faz:** Phase 02 — Model Infrastructure (başlamadı)
+**Son güncelleme:** 2026-12-14
+**Aktif faz:** Phase 02 — Model Infrastructure
 **Aktif spike:** —
-**Sıradaki spike:** 02.01 — Registry şeması + YAML katalog senkronu
+**Sıradaki spike:** 02.02 — Model Explorer API (filtreler)
 
 ## Phase 01 — Foundation
 
@@ -22,12 +22,18 @@
 | 01.11 | Overview Dashboard Foundation | ✅ Tamamlandı | 2026-12-13 | 2026-12-13 | `805f3c1` | Go 102/102 ✔ · web 260/260 ✔ · Playwright 21/21 (×5) ✔ · canlı: gerçek API + engine, koyu/açık, tr/en, 375 px ✔ | 01.12 |
 | 01.12 | Phase 01 Closure | ✅ Tamamlandı | 2026-12-13 | 2026-12-14 | `17586d8`, `6b2b698` + rapor (`git log --grep "Spike 01.12"`) | GitHub Actions 7/7 ✔ (2. çalıştırma; 1.'si smoke'ta ❌) · `make smoke` 3/3 ✔ · `make dev` ✔ · `make test` ✔ · Playwright 21/21 ✔ | Phase 02 |
 
+## Phase 02 — Model Infrastructure
+
+| Spike | Ad | Durum | Başlangıç | Tamamlanma | Commit | Testler | Sonraki |
+|-------|----|-------|-----------|------------|--------|---------|---------|
+| 02.01 | Registry şeması + YAML katalog senkronu | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | bu commit (`git log --grep "Spike 02.01"`) | registry birim 23/23 ✔ · DB senkron 4/4 (yaşam döngüsü, atomiklik, eşzamanlılık) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` ✔ · canlı: geçersiz katalogda API başlamadı ✔ | 02.02 |
+
 ## Fazlar
 
 | Faz | Ad | Durum |
 |-----|----|-------|
 | 01 | Foundation | ✅ Tamamlandı (12/12) — [rapor](docs/reports/phase-01.md) |
-| 02 | Model Infrastructure | ⬜ |
+| 02 | Model Infrastructure | 🔄 1/12 |
 | 03 | Voice Cloning | ⬜ |
 | 04 | TTS Studio | ⬜ |
 | 05 | Audio Tools | ⬜ |
@@ -49,7 +55,7 @@ Web 3410 · API 8410 · AI engine 8420 · PostgreSQL 5442 · Redis 6389
 
 ## Açık Riskler
 
-- Model lisansları ve Türkçe destek seviyeleri henüz doğrulanmadı (TD-002).
+- Model lisansları ve Türkçe destek seviyeleri: katalogdaki 2 model için kaynaklı, diğerleri bekliyor (TD-002).
 - Phase 07'ye kadar API kimlik doğrulaması yok, yalnızca localhost (TD-001).
 - Dil tercihi kalıcı değil; Ayarlar sayfası Phase 02'ye alındı (TD-005).
 - Ölçüm nedenleri İngilizce arayüzde Türkçe görünüyor (TD-006).

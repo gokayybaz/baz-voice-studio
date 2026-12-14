@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gokayybaz/baz-voice-studio/contracts/registry.schema.json",
+  "title": "BAZ Voice Studio — model kataloğu girdisi",
+  "description": "registry/catalog/<key>.yaml dosyalarının şeması (ADR-008, ADR-024). Bir dosya bir modeli ve sürümlerini tanımlar. Her iddia (lisans, dil, cihaz) kaynağıyla birlikte yazılır; doğrulanmamış bilgi 'untested' / 'unknown' olarak işaretlenir. Backend açılışta bu dosyaları doğrular ve veritabanına senkronlar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "key", "name", "provider", "task", "description", "license", "versions"],
+  "$defs": {
+    "url": { "type": "string", "pattern": "^https://[^\\s]+$" },
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "checked_at"],
+      "description": "Bilginin alındığı yer ve kontrol tarihi.",
+      "properties": {
+        "url": { "$ref": "#/$defs/url" },
+        "checked_at": { "$ref": "#/$defs/date" }
+      }
+    },
+    "language": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "support"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(-[a-z0-9]{2,8})?$",
+          "description": "BCP 47 dil kodu, küçük harf (ör. tr, en, zh-cn)"
+        },
+        "support": {
+          "type": "string",
+          "enum": ["official", "community", "experimental", "unverified"],
+          "description": "official: model yazarının kartında listeleniyor · community: üçüncü taraf ince ayarı · experimental: çalışabilir ama yazar listelemiyor · unverified: iddia var, kaynak doğrulanmadı"
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "size_bytes"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._/-]*$",
+          "description": "Depo içindeki göreli yol; mutlak yol yasak. '..' parçası backend tarafından ayrıca reddedilir"
+        },
+        "size_bytes": { "type": "integer", "minimum": 1 },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "10 MB'tan büyük dosyalarda zorunlu (backend doğrular)"
+        }
+      }
+    },
+    "device": {
+      "type": "string",
+      "enum": ["verified", "claimed", "untested", "unsupported"],
+      "description": "verified: BAZ'da bu cihazda test edildi · claimed: model yazarı destekliyor diyor · untested: bilgi yok · unsupported: çalışmadığı biliniyor"
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "source", "files", "languages", "languages_source", "devices", "runtime"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "BAZ içindeki sürüm adı (ör. v3-turbo, 2.0.3)"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "repository", "revision"],
+          "properties": {
+            "type": { "const": "huggingface" },
+            "repository": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "revision": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$",
+              "description": "Sabit commit; dal adı kabul edilmez (indirilen içerik değişmesin)"
+            }
+          }
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/file" },
+          "description": "Çalıştırmak için indirilecek dosyalar (depodaki her dosya değil)"
+        },
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/language" }
+        },
+        "languages_source": { "$ref": "#/$defs/source" },
+        "devices": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mps", "mlx", "cuda", "cpu"],
+          "properties": {
+            "mps": { "$ref": "#/$defs/device" },
+            "mlx": { "$ref": "#/$defs/device" },
+            "cuda": { "$ref": "#/$defs/device" },
+            "cpu": { "$ref": "#/$defs/device" }
+          }
+        },
+        "runtime": {
+          "type": "string",
+          "enum": ["transformers", "coqui-tts"],
+          "description": "Modeli çalıştıracak Python kütüphane ailesi; adapter'lar Phase 02/03'te"
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["voice_cloning", "multilingual", "cross_lingual", "streaming", "timestamps", "translation"]
+          }
+        },
+        "parameter_count": { "type": "integer", "minimum": 1 },
+        "trust_remote_code": {
+          "type": "boolean",
+          "default": false,
+          "description": "ADR-009: true ise kurulumdan önce kullanıcıdan açık onay alınır"
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": { "const": 1 },
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+      "description": "Kalıcı model anahtarı; dosya adıyla aynı olmalı (<key>.yaml)"
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "provider": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "task": {
+      "type": "string",
+      "enum": ["tts", "stt", "voice_conversion", "enhancement", "separation", "vad"]
+    },
+    "description": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tr", "en"],
+      "properties": {
+        "tr": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "en": { "type": "string", "minLength": 1, "maxLength": 500 }
+      }
+    },
+    "homepage": { "$ref": "#/$defs/url" },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "url", "commercial_use", "source"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.+-]+$",
+          "description": "SPDX kimliği ya da SPDX'te yoksa LicenseRef-<ad>"
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "url": { "$ref": "#/$defs/url" },
+        "commercial_use": { "type": "string", "enum": ["allowed", "not_allowed", "unknown"] },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "versions": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/version" }
+    }
+  }
+}

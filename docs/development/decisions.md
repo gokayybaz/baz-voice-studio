@@ -189,3 +189,17 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - **Hızlı işlemler:** `isPageReady(key)` = fazı `ACTIVE_PHASE`'e gelmiş ve bekleyen spike'ı olmayan sayfa. Hızlı işlemler bu kayıttan türetilir; elle liste tutulmaz. Bir sayfa tamamlanıp kayıttan spike'ı kaldırıldığında kendiliğinden görünür.
   - Durum ve kaynak kartları Donanım İzleme ile aynı sorguları ve SSE akışını kullanır. API'ye ulaşılamıyorsa eski değer gösterilmez (ADR-022).
 - **Sonuç:** Panodaki her değer ölçülmüş ya da kaydedilmiş. Phase 01 sonunda hızlı işlemlerde yalnızca Donanım İzleme var.
+
+## ADR-024 — Model kataloğu: şema, kaynaklı iddialar ve açılış senkronu
+
+- **Bağlam:** ADR-008 katalogu YAML'da tutmayı seçti. Dosya biçimi, doğrulama kuralları ve veritabanına nasıl yazılacağı tanımlı değildi.
+- **Karar:**
+  - **Şema:** `contracts/registry.schema.json` (JSON Schema 2020-12, `additionalProperties: false`). Backend bunun birebir kopyasını gömer (`internal/registry/schema.json`). `make contracts-generate` kopyalar; `make contracts-check` ve bir Go testi farkı yakalar.
+  - **Her iddianın kaynağı var:** Lisans ve dil listesi, kaynak URL'si ve kontrol tarihiyle yazılır. Dil destek seviyeleri: `official`, `community`, `experimental`, `unverified`. Cihaz durumları: `verified` (BAZ'da test edildi), `claimed` (yazar destekliyor diyor), `untested`, `unsupported`. Test edilmemiş bir cihaz desteği `untested` yazılır, tahmin edilmez.
+  - **İndirilen içerik sabit:** `source.revision` 40 karakterlik commit olmalı; dal adı kabul edilmez. 10 MiB'tan büyük her dosya SHA-256 taşır (02.06'da doğrulanacak). Dosya yolları göreli ve temiz olmalı (`..` yok).
+  - **Senkron her API açılışında, tek işlemde:** Katalog bütünüyle geçerli değilse hiçbir şey yazılmaz ve API başlamaz; hata, dosya ve alan yolunu söyler. Değişiklik, YAML'ın normalleştirilmiş JSON halinin SHA-256'sı ile tespit edilir; yorum ve biçim değişikliği güncelleme sayılmaz. Eşzamanlı açılışlar PostgreSQL advisory lock ile sıraya girer.
+  - **Silme yok:** Katalogdan çıkan model veya sürüm `catalog_status = 'removed'` olur, çünkü indirme ve kurulum kayıtları (02.05+) bu satırlara bağlanacak. Geri gelen model aynı satırda yeniden etkinleşir.
+  - **Elle eklenmiş model korunur:** `source = 'manual'` olan bir modelin anahtarı katalogda da varsa senkron hata verir; katalog onu ezmez.
+  - **Değişiklik olayı:** Bir şey değiştiyse `system_events`'e `registry.synced` yazılır; Genel Bakış'ta "Model kataloğu güncellendi" olarak görünür.
+  - **Konum:** `BAZ_REGISTRY_DIR` ya da çalışma dizininde veya üst dizinde `registry/catalog` (`.env` aramasıyla aynı kural).
+- **Sonuç:** Katalog, CI'da (`TestRepositoryCatalogIsValid`) ve her açılışta doğrulanıyor. Yanlış bir dosya sessizce atlanmıyor; yarım katalog veritabanına girmiyor.

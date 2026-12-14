@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Eklendi
 
+- **Spike 02.01 — Registry şeması + YAML katalog senkronu:** model kataloğu şeması (`contracts/registry.schema.json`), ilk katalog (Whisper large-v3-turbo, XTTS-v2; lisans ve diller kaynaklı, cihazlar `untested`), `models` ve `model_versions` tabloları, API açılışında tek işlemde ve kilitli senkron (geçersiz katalogda API başlamaz, kaldırılan model silinmez), `baz-server registry check|sync|status`, `BAZ_REGISTRY_DIR`, Genel Bakış'ta "Model kataloğu güncellendi" olayı.
 - **Spike 01.12 — Phase 01 Closure:** GitHub Actions CI (7 iş, action'lar SHA'ya sabit), gerçek yığın smoke testi (`make smoke`: PostgreSQL, Redis, API, engine, web + Playwright, taklit yok), tüm servisleri birlikte başlatan `make dev`, Phase 01 kapanış raporu.
 - **Spike 01.11 — Overview Dashboard Foundation:** Genel Bakış panosu (sistem ve servis durumu, engine cihazı, canlı kaynaklar, son etkinlik, hızlı işlemler, kütüphane), kalıcı sistem olay kaydı için `GET /api/v1/system/activity`, sayfa kaydından türetilen hızlı işlemler (`isPageReady`).
 - **Spike 01.10 — Health & System Monitoring:** gopsutil ile gerçek CPU, bellek, takas, disk ölçümü ve macOS bellek baskısı (`GET /api/v1/system/resources`), AI engine durumu ve cihazları (`GET /api/v1/system/engine`), `GET /api/v1/events` SSE akışı (canlı ölçüm + olay veriyolu), ölçülemeyen değerler için `null` + neden politikası, TanStack Query, Donanım İzleme sayfası, kenar çubuğu sistem durumu alanı.

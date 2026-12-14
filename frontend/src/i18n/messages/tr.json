@@ -75,6 +75,9 @@
         "api": {
           "started": "API başlatıldı",
           "stopped": "API kapatıldı"
+        },
+        "registry": {
+          "synced": "Model kataloğu güncellendi"
         }
       },
       "levels": {

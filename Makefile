@@ -102,14 +102,15 @@ smoke: ## Gerçek yığın smoke testi: altyapı + API + engine + web, Playwrigh
 	@bash scripts/smoke.sh
 
 test-integration: ## PostgreSQL ve Redis entegrasyon testleri (önce: make infra-up)
-	cd backend && BAZ_REQUIRE_DB_TESTS=1 go test -race -count=1 ./internal/database/... ./internal/queue/...
+	cd backend && BAZ_REQUIRE_DB_TESTS=1 go test -race -count=1 ./internal/database/... ./internal/queue/... ./internal/registry/...
 
 # ── Sözleşmeler (contracts/) ─────────────────────────────────
 
-contracts-generate: ## OpenAPI sözleşmelerinden Go ve TypeScript kodunu üretir
+contracts-generate: ## Sözleşmelerden Go ve TypeScript kodunu üretir, katalog şemasını backend'e kopyalar
 	cd backend && $(OAPI_CODEGEN) -config oapi/api.yaml -o internal/contracts/apigen/apigen.gen.go ../contracts/openapi.yaml
 	cd backend && $(OAPI_CODEGEN) -config oapi/engine.yaml -o internal/engine/enginegen/enginegen.gen.go ../contracts/engine.openapi.yaml
 	pnpm --filter @baz/frontend api:generate
+	cp contracts/registry.schema.json backend/internal/registry/schema.json
 
 contracts-check: ## Üretilmiş kodun sözleşmelerle güncel olduğunu ve .env sözleşmesini doğrular
 	@bash scripts/check-contracts.sh

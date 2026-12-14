@@ -76,6 +76,12 @@ wait_for "API yanıt veriyor" "curl -sf $API_URL/system/health"
 wait_for "API engine'e ulaşıyor" "curl -sf $API_URL/system/engine | grep -q '\"status\":\"ok\"'"
 wait_for "İlk kaynak ölçümü alındı" "curl -sf $API_URL/system/resources"
 
+# API açılışta katalogu senkronladı mı? Katalogdaki her model veritabanında aktif olmalı.
+expected=$(find "$ROOT/registry/catalog" -name '*.yaml' | wc -l | tr -d ' ')
+active=$(cd "$ROOT/backend" && ./bin/baz-server registry status 2>>"$LOGS/registry.log" | awk 'NR > 1 && $3 == "active"' | wc -l | tr -d ' ')
+[ "$active" = "$expected" ] || fail "Model kataloğu senkronlanmamış: $expected modelden $active tanesi aktif (registry.log)"
+echo "✔ Model kataloğu veritabanında ($active model)"
+
 say "Tarayıcı smoke testi (Playwright, gerçek API)"
 pnpm --dir "$ROOT/frontend" exec playwright test --config playwright.smoke.config.ts
 

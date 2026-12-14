@@ -153,10 +153,10 @@ Not: `Downloading` içindeki duraklatma ayrı bir alt durum (`paused`) olarak `m
 | Model | Görev | Türkçe | Lisans (doğrulanacak) | Not |
 |-------|-------|--------|------------------------|-----|
 | Anka TTS (`anka-tts/v0.1`) | TTS + zero-shot cloning | Hedef dil | Doğrulanacak | F5-TTS tabanlı; MPS testi gerekli |
-| XTTS-v2 (idiap/coqui-ai-TTS) | Çok dilli TTS + cloning | Resmi listede `tr` var | Coqui Public Model License (ticari olmayan) | Lisans kısıtı UI'da belirtilecek |
-| F5-TTS | Flow matching TTS + cloning | Temel model EN/ZH; Türkçe varyant doğrulanacak | Ağırlıklar CC-BY-NC olabilir | Varyant bazlı kontrol |
+| XTTS-v2 (idiap/coqui-ai-TTS) | Çok dilli TTS + cloning | ✅ Resmi (model kartı, 17 dil) | ✅ Coqui Public Model License (ticari kullanım yok) | Katalogda (02.01). Lisans kısıtı UI'da belirtilecek |
+| F5-TTS | Flow matching TTS + cloning | Temel model EN/ZH; Türkçe varyant doğrulanacak | `SWivid/F5-TTS` ağırlıkları CC-BY-NC-4.0 (HF etiketi, 2026-12-14) | Varyant bazlı kontrol |
 | Qwen3-TTS | Çok dilli TTS, voice design, cloning | Resmi listede doğrulanmadan **gösterilmeyecek**; deneysel etiketlenebilir | Doğrulanacak | |
-| Whisper large-v3 / turbo | STT | Var | MIT | macOS'ta mlx-whisper, Linux'ta faster-whisper |
+| Whisper large-v3 / turbo | STT | ✅ Resmi (model kartı) | ✅ turbo: MIT · large-v3: Apache-2.0 (HF etiketi, 2026-12-14) | turbo katalogda (02.01). macOS'ta mlx-whisper, Linux'ta faster-whisper |
 | DeepFilterNet | Gürültü giderme | Dil bağımsız | Doğrulanacak | |
 | Demucs | Kaynak ayrıştırma | Dil bağımsız | Doğrulanacak | |
 | Silero VAD | Ses aktivite tespiti | Dil bağımsız | Doğrulanacak | |

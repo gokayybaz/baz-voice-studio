@@ -84,6 +84,21 @@ describe("OverviewDashboard", () => {
     expect(within(activity).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("katalog senkron olayını çevirir (registry.synced)", async () => {
+    api.activity.mockResolvedValue([
+      {
+        id: "01a27121-0000-7000-8000-000000000003",
+        level: "INFO",
+        source: "api",
+        code: "registry.synced",
+        message: "Model kataloğu senkronlandı: 2 eklendi, 0 güncellendi, 0 kaldırıldı.",
+        created_at: "2026-12-14T03:30:00Z",
+      },
+    ]);
+    renderWithQuery(<OverviewDashboard />);
+    expect(await screen.findByText("Model kataloğu güncellendi")).toBeInTheDocument();
+  });
+
   it("kayıt boşsa bunu söyler", async () => {
     api.activity.mockResolvedValue([]);
     renderWithQuery(<OverviewDashboard />);

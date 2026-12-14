@@ -217,7 +217,7 @@ function LibrarySection() {
 }
 
 const levelStatus = { DEBUG: "unknown", INFO: "ok", WARN: "degraded", ERROR: "down" } as const;
-const knownCodes = ["api.started", "api.stopped"] as const;
+const knownCodes = ["api.started", "api.stopped", "registry.synced"] as const;
 
 function ActivityItem({ event }: { event: ActivityEvent }) {
   const t = useTranslations("overview.activity");

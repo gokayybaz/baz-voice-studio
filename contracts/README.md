@@ -7,6 +7,7 @@ Bileşenler arasındaki sözleşmelerin **tek doğruluk kaynağı**. Kod buradan
 | `openapi.yaml` | Public API (frontend ↔ Go backend), OpenAPI 3.1 | Go modelleri `backend/internal/contracts/apigen` · TypeScript `frontend/src/lib/api/schema.gen.ts` | Go testleri gerçek handler yanıtlarını doğrular (kin-openapi) |
 | `engine.openapi.yaml` | Dahili API (Go backend ↔ Python AI engine), OpenAPI 3.1 | Go istemcisi `backend/internal/engine/enginegen` | pytest gerçek engine yanıtlarını doğrular (openapi-core) |
 | `env.schema.json` | Kök `.env` değişkenleri, JSON Schema 2020-12 | — | `scripts/check_env_contract.py`: değerler, gizli değerler, hangi bileşenin okuduğu |
+| `registry.schema.json` | Model kataloğu girdisi (`registry/catalog/*.yaml`), JSON Schema 2020-12 (ADR-024) | Birebir kopya `backend/internal/registry/schema.json` (gömülü) | Backend her açılışta ve `registry check` ile; Go testi repodaki katalogu doğrular |
 
 ## Kurallar
 

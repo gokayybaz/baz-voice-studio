@@ -19,9 +19,13 @@ Durumlar: ⬜ Bekliyor · 🟦 Devam ediyor · ✅ Tamamlandı · ⛔ Bloke
 | 01.11 | Overview Dashboard Foundation | Dashboard düzeni, istatistik kartları (gerçek 0/boş durum), sistem kaynakları widget'ı, hızlı işlemler (yalnızca çalışan hedeflere) | Sahte veri yok, tüm durumlar uygulanmış | 01.09, 01.10 | ✅ |
 | 01.12 | Phase 01 Closure | GitHub Actions CI (lint/test/build üç servis), Playwright smoke, faz raporu | CI yeşil, rapor | 01.11 | ✅ |
 
-## Phase 02 — Model Infrastructure (taslak)
+## Phase 02 — Model Infrastructure
 
-02.01 Registry şeması + YAML katalog senkronu · 02.02 Model Explorer API (filtreler) · 02.03 Model Explorer UI · 02.04 Hugging Face Hub metadata entegrasyonu · 02.05 Download Manager (streaming, resume, pause, cancel) · 02.06 Checksum doğrulama + lisans onayı · 02.07 İzole runtime ortamı (uv venv) + Installation Manager · 02.08 Runtime Manager + JSON-RPC runtime host · 02.09 Resource Manager + donanım uyumluluğu · 02.10 Model aktivasyonu + global aktif model durumu · 02.11 Job Queue sayfası · 02.12 Faz kapanışı
+| Spike | Ad | Kapsam | Kabul | Bağımlılık | Durum |
+|-------|----|--------|-------|------------|-------|
+| 02.01 | Registry şeması + YAML katalog senkronu | `contracts/registry.schema.json`, ilk katalog (Whisper large-v3-turbo, XTTS-v2), `models` + `model_versions`, açılışta tek işlemde senkron, `baz-server registry check/sync/status` | Geçersiz katalog reddedilir; senkron idempotent; kaldırılan model işaretlenir | 01.05 | ✅ |
+
+Taslak: 02.02 Model Explorer API (filtreler) · 02.03 Model Explorer UI · 02.04 Hugging Face Hub metadata entegrasyonu · 02.05 Download Manager (streaming, resume, pause, cancel) · 02.06 Checksum doğrulama + lisans onayı · 02.07 İzole runtime ortamı (uv venv) + Installation Manager · 02.08 Runtime Manager + JSON-RPC runtime host · 02.09 Resource Manager + donanım uyumluluğu · 02.10 Model aktivasyonu + global aktif model durumu · 02.11 Job Queue sayfası · 02.12 Faz kapanışı
 
 ## Phase 03 — Voice Cloning (taslak)
 

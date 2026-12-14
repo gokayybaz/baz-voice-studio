@@ -8,6 +8,9 @@
 //	baz-server migrate status      List migrations and their state
 //	baz-server worker              Run the task worker on its own
 //	baz-server queue ping          Send a diagnostic task and wait for its event
+//	baz-server registry check      Validate the model catalog (no database needed)
+//	baz-server registry sync       Validate the catalog and write it to the database
+//	baz-server registry status     List catalog models stored in the database
 //	baz-server version             Print build information
 package main
 
@@ -38,6 +41,7 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/queue"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/redisx"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/registry"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/sysmon"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/version"
 )
@@ -67,11 +71,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return runWorker(ctx, stderr)
 	case "queue":
 		return runQueue(ctx, args[1:], stdout, stderr)
+	case "registry":
+		return runRegistry(ctx, args[1:], stdout, stderr)
 	case "version":
 		_, err := fmt.Fprintf(stdout, "baz-server %s (%s)\n", version.Version, version.Commit)
 		return err
 	default:
-		return fmt.Errorf("bilinmeyen komut %q (kullanılabilir: api, migrate, worker, queue, version)", cmd)
+		return fmt.Errorf("bilinmeyen komut %q (kullanılabilir: api, migrate, worker, queue, registry, version)", cmd)
 	}
 }
 
@@ -141,6 +147,11 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 		if err := migrateUp(ctx, pool, logger); err != nil {
 			return err
 		}
+	}
+
+	// Katalog her açılışta senkronlanır; geçersiz katalogla API başlamaz (ADR-024).
+	if _, err := syncRegistry(ctx, cfg, pool, logger); err != nil {
+		return err
 	}
 
 	rdb, err := connectRedis(ctx, cfg, logger)
@@ -357,4 +368,87 @@ func runQueue(ctx context.Context, args []string, stdout, logOut io.Writer) erro
 			return err
 		}
 	}
+}
+
+// syncRegistry loads, validates and writes the model catalog.
+func syncRegistry(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (registry.SyncResult, error) {
+	dir, err := registry.FindDir(cfg.Registry.Dir)
+	if err != nil {
+		return registry.SyncResult{}, err
+	}
+	cat, err := registry.Load(dir)
+	if err != nil {
+		return registry.SyncResult{}, err
+	}
+	res, err := registry.Sync(ctx, pool, cat)
+	if err != nil {
+		return res, err
+	}
+	logger.InfoContext(ctx, "model kataloğu senkronlandı",
+		slog.String("dir", dir),
+		slog.Int("models", len(cat.Entries)),
+		slog.Any("added", res.Added),
+		slog.Any("updated", res.Updated),
+		slog.Any("removed", res.Removed),
+		slog.Int("unchanged", len(res.Unchanged)),
+	)
+	return res, nil
+}
+
+func runRegistry(ctx context.Context, args []string, stdout, logOut io.Writer) error {
+	if len(args) != 1 {
+		return errors.New("kullanım: baz-server registry check|sync|status")
+	}
+	switch args[0] {
+	case "check":
+		// Veritabanı ve .env gerektirmez; CI ve elle düzenleme sonrası için.
+		dir, err := registry.FindDir(os.Getenv("BAZ_REGISTRY_DIR"))
+		if err != nil {
+			return err
+		}
+		cat, err := registry.Load(dir)
+		if err != nil {
+			return err
+		}
+		versions := 0
+		for _, e := range cat.Entries {
+			versions += len(e.Versions)
+		}
+		_, err = fmt.Fprintf(stdout, "Model kataloğu geçerli: %d model, %d sürüm (%s)\n", len(cat.Entries), versions, dir)
+		return err
+	case "sync", "status":
+	default:
+		return fmt.Errorf("bilinmeyen registry komutu %q (check, sync, status)", args[0])
+	}
+
+	cfg, logger, err := bootstrap(ctx, logOut)
+	if err != nil {
+		return err
+	}
+	pool, err := connectDB(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	if args[0] == "sync" {
+		res, err := syncRegistry(ctx, cfg, pool, logger)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(stdout, "Eklenen: %d · Güncellenen: %d · Kaldırılan: %d · Değişmeyen: %d\n",
+			len(res.Added), len(res.Updated), len(res.Removed), len(res.Unchanged))
+		return err
+	}
+
+	rows, err := dbgen.New(pool).ListCatalogSummary(ctx)
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(tw, "MODEL\tGÖREV\tDURUM\tTİCARİ KULLANIM\tAKTİF SÜRÜM")
+	for _, r := range rows {
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\n", r.ModelKey, r.Task, r.CatalogStatus, r.LicenseCommercialUse, r.ActiveVersions)
+	}
+	return tw.Flush()
 }

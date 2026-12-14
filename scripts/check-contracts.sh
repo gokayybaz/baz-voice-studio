@@ -24,9 +24,10 @@ compare() {
 compare "$TMP/apigen.gen.go" "$ROOT/backend/internal/contracts/apigen/apigen.gen.go"
 compare "$TMP/enginegen.gen.go" "$ROOT/backend/internal/engine/enginegen/enginegen.gen.go"
 compare "$TMP/schema.gen.ts" "$ROOT/frontend/src/lib/api/schema.gen.ts"
+compare "$ROOT/contracts/registry.schema.json" "$ROOT/backend/internal/registry/schema.json"
 
 if [ "$status" -ne 0 ]; then
   echo "Üretilmiş kod sözleşmelerle uyuşmuyor. Çalıştırın: make contracts-generate"
   exit 1
 fi
-echo "Üretilmiş kod sözleşmelerle güncel (Go: 2 dosya, TypeScript: 1 dosya)"
+echo "Üretilmiş kod sözleşmelerle güncel (Go: 2 dosya, TypeScript: 1 dosya, katalog şeması kopyası)"

@@ -1,0 +1,161 @@
+# Whisper large-v3-turbo — konuşmadan metne (STT)
+# Kaynak: model kartı ve Hugging Face API, 2026-12-14 tarihinde kontrol edildi.
+# Cihaz uyumluluğu BAZ'da henüz test edilmedi (Phase 02 runtime spike'ları).
+schema_version: 1
+key: whisper-large-v3-turbo
+name: Whisper large-v3-turbo
+provider: OpenAI
+task: stt
+description:
+  tr: Whisper large-v3'ün budanmış ve ince ayarlı sürümü; çözücü katman sayısı 32'den 4'e indirilmiş. Çok dilli konuşma tanıma.
+  en: A pruned and fine-tuned version of Whisper large-v3 with 4 instead of 32 decoder layers. Multilingual speech recognition.
+homepage: https://huggingface.co/openai/whisper-large-v3-turbo
+license:
+  id: MIT
+  name: MIT License
+  url: https://opensource.org/license/mit
+  commercial_use: allowed
+  source:
+    url: https://huggingface.co/openai/whisper-large-v3-turbo
+    checked_at: "2026-12-14"
+versions:
+  - version: v3-turbo
+    source:
+      type: huggingface
+      repository: openai/whisper-large-v3-turbo
+      revision: 41f01f3fe87f28c78e2fbf8b568835947dd65ed9
+    runtime: transformers
+    capabilities: [multilingual, timestamps, translation]
+    trust_remote_code: false
+    devices:
+      mps: untested
+      mlx: untested
+      cuda: untested
+      cpu: untested
+    languages_source:
+      url: https://huggingface.co/openai/whisper-large-v3-turbo
+      checked_at: "2026-12-14"
+    languages:
+      - { code: "en", support: official }
+      - { code: "zh", support: official }
+      - { code: "de", support: official }
+      - { code: "es", support: official }
+      - { code: "ru", support: official }
+      - { code: "ko", support: official }
+      - { code: "fr", support: official }
+      - { code: "ja", support: official }
+      - { code: "pt", support: official }
+      - { code: "tr", support: official }
+      - { code: "pl", support: official }
+      - { code: "ca", support: official }
+      - { code: "nl", support: official }
+      - { code: "ar", support: official }
+      - { code: "sv", support: official }
+      - { code: "it", support: official }
+      - { code: "id", support: official }
+      - { code: "hi", support: official }
+      - { code: "fi", support: official }
+      - { code: "vi", support: official }
+      - { code: "he", support: official }
+      - { code: "uk", support: official }
+      - { code: "el", support: official }
+      - { code: "ms", support: official }
+      - { code: "cs", support: official }
+      - { code: "ro", support: official }
+      - { code: "da", support: official }
+      - { code: "hu", support: official }
+      - { code: "ta", support: official }
+      - { code: "no", support: official }
+      - { code: "th", support: official }
+      - { code: "ur", support: official }
+      - { code: "hr", support: official }
+      - { code: "bg", support: official }
+      - { code: "lt", support: official }
+      - { code: "la", support: official }
+      - { code: "mi", support: official }
+      - { code: "ml", support: official }
+      - { code: "cy", support: official }
+      - { code: "sk", support: official }
+      - { code: "te", support: official }
+      - { code: "fa", support: official }
+      - { code: "lv", support: official }
+      - { code: "bn", support: official }
+      - { code: "sr", support: official }
+      - { code: "az", support: official }
+      - { code: "sl", support: official }
+      - { code: "kn", support: official }
+      - { code: "et", support: official }
+      - { code: "mk", support: official }
+      - { code: "br", support: official }
+      - { code: "eu", support: official }
+      - { code: "is", support: official }
+      - { code: "hy", support: official }
+      - { code: "ne", support: official }
+      - { code: "mn", support: official }
+      - { code: "bs", support: official }
+      - { code: "kk", support: official }
+      - { code: "sq", support: official }
+      - { code: "sw", support: official }
+      - { code: "gl", support: official }
+      - { code: "mr", support: official }
+      - { code: "pa", support: official }
+      - { code: "si", support: official }
+      - { code: "km", support: official }
+      - { code: "sn", support: official }
+      - { code: "yo", support: official }
+      - { code: "so", support: official }
+      - { code: "af", support: official }
+      - { code: "oc", support: official }
+      - { code: "ka", support: official }
+      - { code: "be", support: official }
+      - { code: "tg", support: official }
+      - { code: "sd", support: official }
+      - { code: "gu", support: official }
+      - { code: "am", support: official }
+      - { code: "yi", support: official }
+      - { code: "lo", support: official }
+      - { code: "uz", support: official }
+      - { code: "fo", support: official }
+      - { code: "ht", support: official }
+      - { code: "ps", support: official }
+      - { code: "tk", support: official }
+      - { code: "nn", support: official }
+      - { code: "mt", support: official }
+      - { code: "sa", support: official }
+      - { code: "lb", support: official }
+      - { code: "my", support: official }
+      - { code: "bo", support: official }
+      - { code: "tl", support: official }
+      - { code: "mg", support: official }
+      - { code: "as", support: official }
+      - { code: "tt", support: official }
+      - { code: "haw", support: official }
+      - { code: "ln", support: official }
+      - { code: "ha", support: official }
+      - { code: "ba", support: official }
+      - { code: "jw", support: official }
+      - { code: "su", support: official }
+    files:
+      - path: config.json
+        size_bytes: 1256
+      - path: generation_config.json
+        size_bytes: 3772
+      - path: preprocessor_config.json
+        size_bytes: 340
+      - path: model.safetensors
+        size_bytes: 1617824864
+        sha256: 542566a422ae4f3fd23f1ba11add198fca01bbf82e66e6a2857b3f608b1eb9d1
+      - path: tokenizer.json
+        size_bytes: 2710337
+      - path: tokenizer_config.json
+        size_bytes: 282843
+      - path: vocab.json
+        size_bytes: 1036558
+      - path: merges.txt
+        size_bytes: 493869
+      - path: added_tokens.json
+        size_bytes: 34648
+      - path: special_tokens_map.json
+        size_bytes: 2186
+      - path: normalizer.json
+        size_bytes: 52666

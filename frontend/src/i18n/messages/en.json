@@ -75,6 +75,9 @@
         "api": {
           "started": "API started",
           "stopped": "API stopped"
+        },
+        "registry": {
+          "synced": "Model catalog updated"
         }
       },
       "levels": {
