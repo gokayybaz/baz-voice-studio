@@ -110,9 +110,79 @@ const json = (data: unknown) => ({
 
 /** API'yi örnek yanıtlarla taklit eder; `down` modunda bağlantı reddedilir. */
 export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
+  // İndirmeler sayfa başına tutulur: başlat → iniyor (%25) → duraklat/devam/iptal/sil.
+  const downloads = new Map<string, Schemas["ModelDownload"]>();
+  const withDownloads = (model: Schemas["ModelDetail"]): Schemas["ModelDetail"] => ({
+    ...model,
+    versions: model.versions.map((v) => {
+      const d = downloads.get(`${model.key}/${v.version}`);
+      return d && d.status !== "cancelled" ? { ...v, download: d } : v;
+    }),
+  });
+
   await page.route(`${API}/**`, async (route) => {
     if (mode === "down") return route.abort("connectionrefused");
+    const method = route.request().method();
+    if (method === "OPTIONS") {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          ...cors,
+          "Access-Control-Allow-Methods": "GET, POST, DELETE",
+          "Access-Control-Allow-Headers": "*",
+        },
+      });
+    }
     const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
+
+    const start = path.match(/^\/models\/([a-z0-9-]+)\/versions\/([a-z0-9._-]+)\/download$/);
+    if (start && method === "POST") {
+      const model = catalogDetails.find((m) => m.key === start[1]);
+      const version = model?.versions.find((v) => v.version === start[2]);
+      if (!model || !version) return route.fulfill({ status: 404, headers: cors, body: "" });
+      const now = new Date().toISOString();
+      const d: Schemas["ModelDownload"] = {
+        id: `01a276eb-0000-7000-8000-${String(downloads.size + 1).padStart(12, "0")}`,
+        model_key: model.key,
+        model_name: model.name,
+        version: version.version,
+        status: "downloading",
+        source_revision: version.source.revision,
+        files_total: version.files.length,
+        bytes_total: version.download_size_bytes,
+        bytes_done: Math.round(version.download_size_bytes / 4),
+        speed_bps: 8_000_000,
+        current_file: version.files[0]!.path,
+        created_at: now,
+        updated_at: now,
+        started_at: now,
+      };
+      downloads.set(`${model.key}/${version.version}`, d);
+      return route.fulfill({ ...json(d), status: 202 });
+    }
+    const action = path.match(/^\/downloads\/([0-9a-f-]+)(?:\/(pause|resume|cancel))?$/);
+    if (action) {
+      const entry = [...downloads.entries()].find(([, d]) => d.id === action[1]);
+      if (!entry) return route.fulfill({ status: 404, headers: cors, body: "" });
+      const [slot, d] = entry;
+      const now = new Date().toISOString();
+      const { speed_bps: _s, current_file: _c, ...idle } = d;
+      if (method === "DELETE") {
+        downloads.delete(slot);
+        return route.fulfill({ status: 204, headers: cors, body: "" });
+      }
+      const next: Schemas["ModelDownload"] =
+        action[2] === "pause"
+          ? { ...idle, status: "paused", updated_at: now }
+          : action[2] === "cancel"
+            ? { ...idle, status: "cancelled", updated_at: now, finished_at: now }
+            : action[2] === "resume"
+              ? { ...idle, status: "pending", updated_at: now }
+              : d;
+      downloads.set(slot, next);
+      return route.fulfill(json(next));
+    }
+
     switch (path) {
       case "/system/health":
         return route.fulfill(json(sampleHealth));
@@ -176,9 +246,10 @@ export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
             } satisfies Schemas["ModelDetail"]),
           );
         }
-        const detail = path.startsWith("/models/")
+        const found = path.startsWith("/models/")
           ? catalogDetails.find((m) => `/models/${m.key}` === path)
           : undefined;
+        const detail = found ? withDownloads(found) : undefined;
         if (detail) return route.fulfill(json(detail));
         return route.fulfill({ status: 404, headers: cors, body: "" });
       }

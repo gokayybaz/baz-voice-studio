@@ -25,6 +25,7 @@ type fakeModels struct {
 	detail   *dbgen.Model
 	detailV  []dbgen.ModelVersion
 	hubs     []dbgen.ListHubChecksForModelRow
+	dls      []dbgen.ModelDownloadsView
 	err      error
 
 	lastParams dbgen.ListCatalogModelsParams
@@ -60,6 +61,13 @@ func (f *fakeModels) ListHubChecksForModel(context.Context, uuid.UUID) ([]dbgen.
 		return []dbgen.ListHubChecksForModelRow{}, f.err
 	}
 	return f.hubs, f.err
+}
+
+func (f *fakeModels) ListDownloadsForModel(context.Context, uuid.UUID) ([]dbgen.ModelDownloadsView, error) {
+	if f.dls == nil {
+		return []dbgen.ModelDownloadsView{}, f.err
+	}
+	return f.dls, f.err
 }
 
 var (

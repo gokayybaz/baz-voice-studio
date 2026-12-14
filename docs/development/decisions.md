@@ -241,3 +241,20 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - **Ne zaman çalışır:** Elle: Model Kaşifi'ndeki düğme (`POST /models/{key}/hub-check`, eşzamanlı, yanıt güncel ayrıntı) ve `baz-server registry hub-check [anahtar]` (fark ya da tamamlanmamış kontrol varsa sıfırdan farklı çıkış). Açılışta çalışmaz: uygulama Hub'a erişmeden de çalışmalı. CI'da çalışmaz: ağa bağlı test kararsız olur; smoke testi yalnızca ucun bir sonuç ya da kayıtlı bir hata ürettiğini doğrular.
   - **Zenginleştirme:** erişim (`none`/`auto`/`manual` onay), son 30 gün indirme, beğeni, deponun son değişikliği, `pipeline_tag`, `library_name`.
 - **Sonuç:** Katalogdaki iki model, sabit revizyonlarında Hub ile birebir uyuşuyor (2026-12-15). Yanlış yazılmış bir boyut ya da özet indirmeden önce görünür.
+
+## ADR-028 — Model indirme: Range ile devam, durum veritabanında, doğrulama ayrı
+
+- **Bağlam:** Model dosyaları gigabayt boyutunda (Whisper large-v3-turbo 1,6 GB, XTTS-v2 2,1 GB). İndirme uzun sürer; bağlantı kopabilir, kullanıcı duraklatmak ya da vazgeçmek isteyebilir, uygulama arada kapanabilir. Worker API'den ayrı bir süreçte de çalışabilir (ADR-002).
+- **Karar:**
+  - **Kaynak:** Katalogdaki sabit revizyon, dosya dosya: `{BAZ_HF_ENDPOINT}/{repo}/resolve/{commit}/{yol}`. Token gönderilmez; erişim kısıtlı depolar 401/403 ile açık bir hatayla durur (`HF_TOKEN` planlı değişken olarak kalır).
+  - **Hedef:** `baz-data/models/downloads/<id>/<yol>`. İnen dosya `<yol>.part`; tamamlanınca ada taşınır. Bütün yollar `internal/storage` üzerinden: mutlak yol, `..` ve kök dışına bağlanan symlink reddedilir.
+  - **Devam:** `.part` boyutundan `Range: bytes=N-`. Sunucu aralığı yok sayarsa (200) kısmi dosya atılır, baştan inilir; 206'nın başlangıcı ve toplamı denetlenir.
+  - **Boyut katalogla uyuşmalı:** Yanıtın bildirdiği boyut katalogdakinden farklıysa tek bayt yazılmadan durur; fazla bayt gelirse dosya atılır. Kalıcı hatalar (boyut, 401/403, 404, disk alanı) yeniden denenmez; geçici olanlar (ağ, 5xx, 60 sn veri gelmemesi) dosya başına 3 kez, kaldığı yerden denenir.
+  - **Disk alanı:** Kalan bayt × 1,1 kadar boş alan yoksa başlamaz.
+  - **Durum veritabanında:** `model_downloads` (`pending → downloading → completed | failed | paused | cancelled`). İndirme oluşturulurken revizyon ve dosya listesi kopyalanır; katalog sonradan değişse de aynı dosyalar iner. Sürüm başına tek iptal edilmemiş indirme (kısmi tekil indeks); iptal edilenler geçmişte kalır.
+  - **Duraklatma ve iptal süreçler arası:** API yalnızca satırın durumunu değiştirir. Worker saniyede bir ilerlemeyi koşullu bir `UPDATE … WHERE status = 'downloading' AND attempt = $n` ile yazar; satır dönmezse durur. İptalde dosyaları API siler, worker da durduğunda bir kez daha siler.
+  - **Denemeler:** Her devam ettirme `attempt`'i artırır; kuyruk görevinin kimliği `download:<id>:<attempt>`. Eski deneme yeni denemenin satırına yazamaz. Aynı indirmenin iki denemesi aynı `.part` dosyasına aynı anda yazmasın diye indirme dizininde `flock` kilidi alınır.
+  - **Kapanış ve çökme:** Asynq kapanışta süren görevi kuyruğa geri koyar; açılışta indirme kaldığı yerden sürer. Worker açılışında iki dakikadır ilerleme yazmayan "iniyor" satırları nedeniyle birlikte duraklatılır, "sırada" olanlar yeniden kuyruğa eklenir (aynı görev kimliği tekrarı engeller).
+  - **Canlı durum:** Her değişiklik `model.download.updated` olayıyla (`data`: `ModelDownload`) SSE akışına gider; arayüz ayrıntı önbelleğini günceller, eski olay yenisinin üzerine yazmaz.
+  - **Doğrulama ayrı:** "İndirildi" yalnızca bütün baytların indiği ve boyutların uyuştuğu anlamına gelir. SHA-256 doğrulaması, lisans onayı ve kuruluma taşıma 02.06'dadır; arayüz bunu açıkça yazar.
+- **Sonuç:** Whisper large-v3-turbo gerçek Hub'dan ortada duraklatılıp devam ettirilerek indi; `model.safetensors`'ın SHA-256'sı katalogla birebir uyuştu (2026-12-15).

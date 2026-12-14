@@ -429,6 +429,47 @@
         "sizes": "Katalog {catalog} · Hub {hub}",
         "hubSha": "Hub: {sha}"
       }
+    },
+    "download": {
+      "title": "İndirme",
+      "explain": "Katalogdaki dosyalar, sabit revizyonda Hugging Face'ten veri dizinine indirilir. Bağlantı koparsa kaldığı yerden devam eder. Dosya özetleri (SHA-256) henüz doğrulanmıyor.",
+      "start": "İndir ({size})",
+      "pause": "Duraklat",
+      "resume": "Devam et",
+      "retry": "Yeniden dene",
+      "cancel": "İptal et",
+      "delete": "Dosyaları sil",
+      "keep": "Vazgeç",
+      "close": "Kapat",
+      "cancelTitle": "İndirme iptal edilsin mi?",
+      "cancelDescription": "İndirilen dosyalar silinir. Yeniden indirmek isterseniz baştan başlar.",
+      "cancelConfirm": "İptal et ve sil",
+      "deleteTitle": "İndirilen dosyalar silinsin mi?",
+      "deleteDescription": "Bu sürümün indirilen bütün dosyaları veri dizininden silinir. Geri alınamaz.",
+      "deleteConfirm": "Sil",
+      "actionFailed": "İşlem yapılamadı: {error}",
+      "progressLabel": "İndirme ilerlemesi",
+      "progressText": "{percent} indirildi",
+      "bytes": "{done} / {total}",
+      "speed": "{speed}/sn",
+      "remaining": "yaklaşık {time} kaldı",
+      "currentFile": "İnen dosya:",
+      "status": {
+        "pending": "Sırada",
+        "downloading": "İniyor",
+        "paused": "Duraklatıldı",
+        "completed": "İndirildi",
+        "failed": "Başarısız",
+        "cancelled": "İptal edildi"
+      },
+      "help": {
+        "pending": "İndirme kuyrukta; görev işleyicisi birazdan başlatacak.",
+        "downloading": "Dosyalar indiriliyor. Duraklatırsanız indirilen baytlar korunur.",
+        "paused": "İndirilen baytlar korunuyor; devam ettirince kaldığı yerden sürer.",
+        "completed": "Bütün dosyalar indi ve boyutları katalogla uyuşuyor. SHA-256 doğrulaması ve kurulum henüz yapılmadı.",
+        "failed": "İndirme durdu. İndirilen baytlar korunuyor; yeniden denerseniz kaldığı yerden sürer.",
+        "cancelled": "İndirme iptal edildi; dosyalar silindi."
+      }
     }
   }
 }

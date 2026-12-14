@@ -102,7 +102,7 @@ smoke: ## Gerçek yığın smoke testi: altyapı + API + engine + web, Playwrigh
 	@bash scripts/smoke.sh
 
 test-integration: ## PostgreSQL ve Redis entegrasyon testleri (önce: make infra-up)
-	cd backend && BAZ_REQUIRE_DB_TESTS=1 go test -race -count=1 ./internal/database/... ./internal/queue/... ./internal/registry/... ./internal/modules/models/...
+	cd backend && BAZ_REQUIRE_DB_TESTS=1 go test -race -count=1 ./internal/database/... ./internal/queue/... ./internal/registry/... ./internal/modules/models/... ./internal/download/...
 
 # ── Sözleşmeler (contracts/) ─────────────────────────────────
 

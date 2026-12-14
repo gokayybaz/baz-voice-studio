@@ -54,6 +54,32 @@ test.describe("Model Kaşifi", () => {
     await expect(panel.getByRole("heading", { name: "Whisper large-v3-turbo" })).toBeVisible();
   });
 
+  test("indirme başlatılır, duraklatılır ve onayla iptal edilir", async ({ page }) => {
+    await page.goto("/models/explore?model=xtts-v2");
+    const panel = page.getByRole("complementary", { name: tr.shell.inspector });
+    await panel.getByRole("button", { name: /^İndir \(/ }).click();
+    await expect(panel.getByText(tr.models.download.status.downloading)).toBeVisible();
+    await expect(
+      panel.getByRole("progressbar", { name: tr.models.download.progressLabel }),
+    ).toHaveAttribute("aria-valuenow", "25");
+    await panel.getByRole("button", { name: tr.models.download.pause }).click();
+    await expect(panel.getByText(tr.models.download.status.paused)).toBeVisible();
+    // Yenileme sonrası durum API'den gelir.
+    await page.reload();
+    await expect(panel.getByText(tr.models.download.status.paused)).toBeVisible();
+
+    await panel.getByRole("button", { name: tr.models.download.cancel }).click();
+    const dialog = page.getByRole("dialog", { name: tr.models.download.cancelTitle });
+    await expect(dialog).toBeVisible();
+    // Açılış animasyonu bitmeden axe yarı saydam renkleri ölçer.
+    await dialog.evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+    );
+    await expectNoA11yViolations(page);
+    await dialog.getByRole("button", { name: tr.models.download.cancelConfirm }).click();
+    await expect(panel.getByRole("button", { name: /^İndir \(/ })).toBeVisible();
+  });
+
   test("Hugging Face ile karşılaştırma sonucu panelde görünür", async ({ page }) => {
     await page.goto("/models/explore?model=xtts-v2");
     const panel = page.getByRole("complementary", { name: tr.shell.inspector });

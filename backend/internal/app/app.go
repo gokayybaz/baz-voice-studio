@@ -15,6 +15,7 @@ import (
 
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/config"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/middleware"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/downloads"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/models"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/apierror"
@@ -51,6 +52,9 @@ type Deps struct {
 	// ModelHub compares catalog versions with the Hugging Face Hub for
 	// POST /models/{key}/hub-check. Without it the route is not mounted.
 	ModelHub models.HubChecker
+	// Downloads manages model downloads (*download.Service). Without it the
+	// /downloads routes are not mounted.
+	Downloads downloads.Service
 }
 
 // PingFunc adapts a function to Pinger.
@@ -124,8 +128,17 @@ func (a *App) router(health *system.Service) http.Handler {
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Route("/system", system.NewHandler(health, a.deps.Resources, a.deps.EngineInfo, a.logger).WithActivity(a.deps.Activity).Routes)
+		var dl *downloads.Handler
+		if a.deps.Downloads != nil {
+			dl = downloads.NewHandler(a.deps.Downloads, a.logger)
+			r.Route("/downloads", dl.Routes)
+		}
 		if a.deps.Models != nil {
-			r.Route("/models", models.NewHandler(a.deps.Models, a.logger).WithHubChecker(a.deps.ModelHub).Routes)
+			mh := models.NewHandler(a.deps.Models, a.logger).WithHubChecker(a.deps.ModelHub)
+			if dl != nil {
+				mh = mh.WithDownloadStart(dl.Start)
+			}
+			r.Route("/models", mh.Routes)
 		}
 		if a.deps.Resources != nil {
 			r.Method(http.MethodGet, "/events",

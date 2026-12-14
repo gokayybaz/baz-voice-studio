@@ -3,7 +3,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 
-import { eventsUrl, type Resources, type StreamEvent } from "@/lib/api/client";
+import { applyDownload } from "@/features/models/queries";
+import { eventsUrl, type ModelDownload, type Resources, type StreamEvent } from "@/lib/api/client";
 
 import { systemKeys } from "./queries";
 
@@ -36,6 +37,15 @@ export function EventStreamProvider({ children }: { children: ReactNode }) {
         queryClient.setQueryData<Resources>(systemKeys.resources, event.data as Resources);
       } catch {
         // Bozuk mesaj: bir sonraki ölçüm bekler.
+      }
+    });
+    source.addEventListener("model.download.updated", (message) => {
+      try {
+        const event = JSON.parse((message as MessageEvent<string>).data) as StreamEvent;
+        const download = event.data as ModelDownload;
+        applyDownload(queryClient, download.model_key, download.version, download);
+      } catch {
+        // Bozuk mesaj: bir sonraki ilerleme olayı bekler.
       }
     });
     source.addEventListener("system.ping.completed", () => {

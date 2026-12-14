@@ -20,6 +20,7 @@ import (
 
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/contracts/apigen"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database/dbgen"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/download"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/apierror"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/httpx"
 )
@@ -31,6 +32,7 @@ type Store interface {
 	GetCatalogModel(ctx context.Context, modelKey string) (dbgen.Model, error)
 	ListModelVersions(ctx context.Context, modelID uuid.UUID) ([]dbgen.ModelVersion, error)
 	ListHubChecksForModel(ctx context.Context, modelID uuid.UUID) ([]dbgen.ListHubChecksForModelRow, error)
+	ListDownloadsForModel(ctx context.Context, modelID uuid.UUID) ([]dbgen.ModelDownloadsView, error)
 }
 
 // HubChecker compares a model's active versions with the Hugging Face Hub and
@@ -50,9 +52,11 @@ func (f HubCheckerFunc) CheckHub(ctx context.Context, modelID uuid.UUID) error {
 
 // Handler exposes the catalog over HTTP.
 type Handler struct {
-	store  Store
-	hub    HubChecker
-	logger *slog.Logger
+	store Store
+	hub   HubChecker
+	// startDownload serves POST /{key}/versions/{version}/download (downloads module).
+	startDownload http.HandlerFunc
+	logger        *slog.Logger
 }
 
 // NewHandler creates the models HTTP handler.
@@ -66,12 +70,21 @@ func (h *Handler) WithHubChecker(hub HubChecker) *Handler {
 	return h
 }
 
+// WithDownloadStart mounts POST /{key}/versions/{version}/download.
+func (h *Handler) WithDownloadStart(start http.HandlerFunc) *Handler {
+	h.startDownload = start
+	return h
+}
+
 // Routes mounts the routes (expected under /api/v1/models).
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/", h.list)
 	r.Get("/{key}", h.get)
 	if h.hub != nil {
 		r.Post("/{key}/hub-check", h.hubCheck)
+	}
+	if h.startDownload != nil {
+		r.Post("/{key}/versions/{version}/download", h.startDownload)
 	}
 }
 
@@ -323,7 +336,13 @@ func (h *Handler) writeDetail(w http.ResponseWriter, r *http.Request, m dbgen.Mo
 		return
 	}
 
-	detail, err := toDetail(m, vrows, hrows)
+	drows, err := h.store.ListDownloadsForModel(r.Context(), m.ID)
+	if err != nil {
+		h.unavailable(w, r, err)
+		return
+	}
+
+	detail, err := toDetail(m, vrows, hrows, drows)
 	if err != nil {
 		httpx.WriteError(w, r, h.logger, apierror.Internal(fmt.Errorf("%s: %w", m.ModelKey, err)))
 		return
@@ -357,7 +376,11 @@ func toVersionSummary(v dbgen.ListActiveVersionsForModelsRow) (apigen.ModelVersi
 	return s, nil
 }
 
-func toDetail(m dbgen.Model, vrows []dbgen.ModelVersion, hrows []dbgen.ListHubChecksForModelRow) (apigen.ModelDetail, error) {
+func toDetail(m dbgen.Model, vrows []dbgen.ModelVersion, hrows []dbgen.ListHubChecksForModelRow, drows []dbgen.ModelDownloadsView) (apigen.ModelDetail, error) {
+	downloads := make(map[uuid.UUID]dbgen.ModelDownloadsView, len(drows))
+	for _, dr := range drows {
+		downloads[dr.ModelVersionID] = dr
+	}
 	hubs := make(map[uuid.UUID]dbgen.ListHubChecksForModelRow, len(hrows))
 	for _, hr := range hrows {
 		hubs[hr.ModelVersionID] = hr
@@ -425,6 +448,10 @@ func toDetail(m dbgen.Model, vrows []dbgen.ModelVersion, hrows []dbgen.ListHubCh
 				return d, fmt.Errorf("%s hub kontrolü: %w", v.Version, err)
 			}
 			vd.Hub = &hub
+		}
+		if dr, ok := downloads[v.ID]; ok {
+			api := download.ToAPI(dr)
+			vd.Download = &api
 		}
 		d.Versions = append(d.Versions, vd)
 	}

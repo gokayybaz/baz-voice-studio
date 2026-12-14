@@ -53,6 +53,8 @@ Ortam değişkenleri ile yapılır (bkz. kökteki [.env.example](../.env.example
 | `BAZ_EMBEDDED_WORKER` | `true` | Worker'ı API süreci içinde çalıştırır |
 | `BAZ_WORKER_CONCURRENCY` | `4` | Aynı anda işlenecek en fazla görev (1–64) |
 | `BAZ_ENGINE_URL` | `http://127.0.0.1:8420/v1` | AI engine adresi; loopback dışı için `BAZ_ENGINE_ALLOW_REMOTE=true` gerekir |
+| `BAZ_DATA_DIR` | depo kökündeki `baz-data/` | Yerel veri dizini (modeller, ses profilleri, üretimler). Göreli yol çalışma dizinine göre çözümlenir |
+| `BAZ_HF_ENDPOINT` | `https://huggingface.co` | Katalog kontrolü ve model indirme için Hugging Face adresi. Token gönderilmez |
 | `BAZ_ENGINE_TOKEN` | — | Engine ile paylaşılan anahtar (`make setup`). Yoksa engine kontrolü başarısız olur ve durum `degraded` döner |
 
 Geçersiz yapılandırmada sunucu başlamaz ve tüm hataları tek seferde listeler.

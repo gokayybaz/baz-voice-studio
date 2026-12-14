@@ -239,3 +239,28 @@ export function toSummary(detail: Schemas["ModelDetail"]): Schemas["ModelSummary
 /** Repodaki katalog (ada göre sıralı, API'nin döndürdüğü gibi). */
 export const catalogDetails = [whisperDetail, xttsDetail];
 export const catalogSummaries = catalogDetails.map(toSummary);
+
+/** Whisper sürümünün indirmesi; varsayılan: çeyreği inmiş, 8 MB/sn. */
+export function downloadOf(
+  status: Schemas["DownloadStatus"],
+  overrides: Partial<Schemas["ModelDownload"]> = {},
+): Schemas["ModelDownload"] {
+  return {
+    id: "01a276eb-6875-72ce-b3ce-2979a4f92685",
+    model_key: "whisper-large-v3-turbo",
+    model_name: "Whisper large-v3-turbo",
+    version: "v3-turbo",
+    status,
+    source_revision: "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+    files_total: 11,
+    bytes_total: 1622443339,
+    bytes_done: 405_610_834,
+    ...(status === "downloading"
+      ? { speed_bps: 8_000_000, current_file: "model.safetensors" }
+      : {}),
+    created_at: "2026-12-15T10:00:00Z",
+    updated_at: "2026-12-15T10:00:00Z",
+    started_at: "2026-12-15T10:00:00Z",
+    ...overrides,
+  };
+}

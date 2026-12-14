@@ -12,6 +12,7 @@
 //	baz-server registry sync       Validate the catalog and write it to the database
 //	baz-server registry status     List catalog models stored in the database
 //	baz-server registry hub-check [key]  Compare catalog versions with the Hugging Face Hub
+//	baz-server downloads           List model downloads stored in the database
 //	baz-server version             Print build information
 package main
 
@@ -38,6 +39,7 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/config"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database/dbgen"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/download"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/engine"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/events"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/hfhub"
@@ -47,6 +49,7 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/queue"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/redisx"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/registry"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/storage"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/sysmon"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/version"
 )
@@ -78,11 +81,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return runQueue(ctx, args[1:], stdout, stderr)
 	case "registry":
 		return runRegistry(ctx, args[1:], stdout, stderr)
+	case "downloads":
+		return runDownloads(ctx, args[1:], stdout, stderr)
 	case "version":
 		_, err := fmt.Fprintf(stdout, "baz-server %s (%s)\n", version.Version, version.Commit)
 		return err
 	default:
-		return fmt.Errorf("bilinmeyen komut %q (kullanılabilir: api, migrate, worker, queue, registry, version)", cmd)
+		return fmt.Errorf("bilinmeyen komut %q (kullanılabilir: api, migrate, worker, queue, registry, downloads, version)", cmd)
 	}
 }
 
@@ -123,17 +128,65 @@ func connectRedis(ctx context.Context, cfg config.Config, logger *slog.Logger) (
 }
 
 // startWorker creates a worker with every module's task handlers and starts it.
-func startWorker(cfg config.Config, rdb *redis.Client, logger *slog.Logger) (*queue.Worker, error) {
+func startWorker(ctx context.Context, cfg config.Config, rdb *redis.Client, pool *pgxpool.Pool, root storage.Root, logger *slog.Logger) (*queue.Worker, error) {
 	w := queue.NewWorker(rdb, queue.WorkerOptions{
 		Concurrency:     cfg.Worker.Concurrency,
 		ShutdownTimeout: cfg.API.ShutdownTimeout,
 		Logger:          logger,
 	})
-	system.NewTaskHandlers(events.NewBus(rdb, "worker", logger)).Register(w.Mux())
+	bus := events.NewBus(rdb, "worker", logger)
+	system.NewTaskHandlers(bus).Register(w.Mux())
+
+	q := dbgen.New(pool)
+	runner := download.NewRunner(q, root, download.Options{
+		Endpoint:  hfEndpoint(cfg),
+		UserAgent: "baz-voice-studio/" + version.Version,
+		Notify:    downloadNotifier(q, bus, logger),
+		Logger:    logger.With(slog.String("component", "download")),
+	})
+	runner.Register(w.Mux())
+
 	if err := w.Start(); err != nil {
 		return nil, err
 	}
+	// After Start: requeued tasks must find a running worker.
+	if err := download.Recover(ctx, q, download.QueueEnqueuer{Client: queue.NewClient(rdb)}, logger); err != nil {
+		logger.WarnContext(ctx, "indirmeler toparlanamadı", slog.Any("error", err))
+	}
 	return w, nil
+}
+
+func hfEndpoint(cfg config.Config) string {
+	if cfg.Registry.HFEndpoint != "" {
+		return cfg.Registry.HFEndpoint
+	}
+	return hfhub.DefaultEndpoint
+}
+
+// downloadNotifier publishes model.download.updated with the current row.
+func downloadNotifier(q *dbgen.Queries, bus *events.Bus, logger *slog.Logger) func(context.Context, uuid.UUID) {
+	return func(ctx context.Context, id uuid.UUID) {
+		// The state change is already stored; a cancelled request must not
+		// swallow its event.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		d, err := q.GetDownload(ctx, id)
+		if err != nil {
+			return // deleted meanwhile
+		}
+		if _, err := bus.Publish(ctx, download.EventUpdated, download.ToAPI(d)); err != nil {
+			logger.DebugContext(ctx, "indirme olayı yayınlanamadı", slog.Any("error", err))
+		}
+	}
+}
+
+func openStorage(ctx context.Context, cfg config.Config, logger *slog.Logger) (storage.Root, error) {
+	root, err := storage.Open(cfg.Storage.DataDir)
+	if err != nil {
+		return root, err
+	}
+	logger.InfoContext(ctx, "veri dizini", slog.String("path", root.Dir()))
+	return root, nil
 }
 
 func runAPI(ctx context.Context, logOut io.Writer) error {
@@ -173,13 +226,13 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 		logger.WarnContext(ctx, "BAZ_ENGINE_TOKEN tanımlı değil; AI engine kullanılamaz ('make setup')")
 	}
 
-	// Kaynak ölçümü: disk kullanımı, API'nin çalıştığı dizinin dosya sistemi için
-	// raporlanır (veri dizini ayarı geldiğinde o dizin kullanılacak).
-	diskPath, err := os.Getwd()
+	root, err := openStorage(ctx, cfg, logger)
 	if err != nil {
-		diskPath = ""
+		return err
 	}
-	sampler := sysmon.New(nil, sysmon.DefaultInterval, diskPath, logger)
+
+	// Kaynak ölçümü: disk kullanımı, veri dizininin dosya sistemi için raporlanır.
+	sampler := sysmon.New(nil, sysmon.DefaultInterval, root.Dir(), logger)
 	samplerCtx, stopSampler := context.WithCancel(ctx)
 	defer stopSampler()
 	go sampler.Run(samplerCtx)
@@ -188,6 +241,13 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 	if err != nil {
 		return err
 	}
+
+	apiBus := events.NewBus(rdb, "api", logger)
+	queries := dbgen.New(pool)
+	queueClient := queue.NewClient(rdb)
+	defer func() { _ = queueClient.Close() }()
+	downloadService := download.NewService(queries, download.QueueEnqueuer{Client: queueClient}, root,
+		downloadNotifier(queries, apiBus, logger), logger)
 
 	deps := app.Deps{
 		DB:         pool,
@@ -198,10 +258,11 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 		Activity:   dbgen.New(pool),
 		Models:     dbgen.New(pool),
 		ModelHub:   hubChecker,
-		Events:     events.NewBus(rdb, "api", logger),
+		Downloads:  downloadService,
+		Events:     apiBus,
 	}
 	if cfg.Worker.Embedded {
-		worker, err := startWorker(cfg, rdb, logger)
+		worker, err := startWorker(ctx, cfg, rdb, pool, root, logger)
 		if err != nil {
 			return err
 		}
@@ -304,13 +365,22 @@ func runWorker(ctx context.Context, logOut io.Writer) error {
 	if err != nil {
 		return err
 	}
+	pool, err := connectDB(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	root, err := openStorage(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
 	rdb, err := connectRedis(ctx, cfg, logger)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = rdb.Close() }()
 
-	worker, err := startWorker(cfg, rdb, logger)
+	worker, err := startWorker(ctx, cfg, rdb, pool, root, logger)
 	if err != nil {
 		return err
 	}
@@ -542,4 +612,35 @@ func runHubCheck(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, key
 		return errHubProblems
 	}
 	return nil
+}
+
+// runDownloads lists model downloads, cancelled ones included.
+func runDownloads(ctx context.Context, args []string, stdout, logOut io.Writer) error {
+	if len(args) != 0 {
+		return errors.New("kullanım: baz-server downloads")
+	}
+	cfg, logger, err := bootstrap(ctx, logOut)
+	if err != nil {
+		return err
+	}
+	pool, err := connectDB(ctx, cfg, logger)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	rows, err := dbgen.New(pool).ListDownloads(ctx, true)
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(tw, "KİMLİK\tMODEL\tSÜRÜM\tDURUM\tİLERLEME\tHATA")
+	for _, d := range rows {
+		msg := ""
+		if d.Error != nil {
+			msg = *d.Error
+		}
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%.1f%%\t%s\n", d.ID, d.ModelKey, d.Version, d.Status,
+			float64(d.BytesDone)*100/float64(d.BytesTotal), msg)
+	}
+	return tw.Flush()
 }

@@ -28,6 +28,8 @@ export type ModelVersionSummary = components["schemas"]["ModelVersionSummary"];
 export type ModelVersionDetail = components["schemas"]["ModelVersionDetail"];
 export type HubCheck = components["schemas"]["HubCheck"];
 export type HubIssue = components["schemas"]["HubIssue"];
+export type ModelDownload = components["schemas"]["ModelDownload"];
+export type DownloadStatus = components["schemas"]["DownloadStatus"];
 export type ModelFilters = NonNullable<paths["/models"]["get"]["parameters"]["query"]>;
 
 /** Varsayılan API adresi; `NEXT_PUBLIC_BAZ_API_URL` ile değiştirilir (frontend/.env.local). */
@@ -180,4 +182,66 @@ export function checkModelHub(
   client: ApiClient = createApiClient(),
 ): Promise<ModelDetail> {
   return unwrap(() => client.POST("/models/{key}/hub-check", { params: { path: { key } } }));
+}
+
+/** Sürümün indirilmesini başlatır (202). İlerleme `model.download.updated` olaylarıyla gelir. */
+export function startModelDownload(
+  key: string,
+  version: string,
+  client: ApiClient = createApiClient(),
+): Promise<ModelDownload> {
+  return unwrap(() =>
+    client.POST("/models/{key}/versions/{version}/download", {
+      params: { path: { key, version } },
+    }),
+  );
+}
+
+export type DownloadAction = "pause" | "resume" | "cancel";
+
+/** İndirmeyi duraklatır, devam ettirir ya da iptal eder (dosyalar silinir). */
+export function changeDownload(
+  id: string,
+  action: DownloadAction,
+  client: ApiClient = createApiClient(),
+): Promise<ModelDownload> {
+  const params = { params: { path: { id } } };
+  return unwrap(() => {
+    switch (action) {
+      case "pause":
+        return client.POST("/downloads/{id}/pause", params);
+      case "resume":
+        return client.POST("/downloads/{id}/resume", params);
+      case "cancel":
+        return client.POST("/downloads/{id}/cancel", params);
+    }
+  });
+}
+
+/** Tamamlanmış ya da iptal edilmiş indirmeyi dosyalarıyla siler (204). */
+export async function deleteDownload(
+  id: string,
+  client: ApiClient = createApiClient(),
+): Promise<void> {
+  let result;
+  try {
+    result = await client.DELETE("/downloads/{id}", { params: { path: { id } } });
+  } catch {
+    throw new ApiError(NETWORK_ERROR_MESSAGE, 0, "NETWORK_ERROR");
+  }
+  if (result.response.ok) return;
+  const { error, response } = result;
+  if (isErrorResponse(error)) {
+    throw new ApiError(
+      error.error.message,
+      response.status,
+      error.error.code,
+      error.error.request_id,
+    );
+  }
+  throw new ApiError(
+    `Beklenmeyen API yanıtı (HTTP ${response.status})`,
+    response.status,
+    "UNEXPECTED_RESPONSE",
+  );
 }

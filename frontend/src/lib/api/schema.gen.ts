@@ -162,6 +162,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models/{key}/versions/{version}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Model sürümünü indirmeye başlar
+         * @description Sürümün katalogdaki dosyalarını, sabit revizyonda Hugging Face'ten veri dizinine
+         *     indirir (ADR-028). İndirme arka planda çalışır; yanıt kuyruğa alınmış indirmedir,
+         *     ilerleme `model.download.updated` olaylarıyla ve `GET /downloads/{id}` ile izlenir.
+         *     Bir sürümün aynı anda tek bir (iptal edilmemiş) indirmesi olur: varsa 409.
+         *     Bütünlük (SHA-256) doğrulaması bu uçta yapılmaz; tamamlanan indirme "doğrulanmadı"dır.
+         */
+        post: operations["startModelDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model indirmelerini listeler
+         * @description En yeniden eskiye, en fazla 200 kayıt. İptal edilenler varsayılan olarak listelenmez.
+         */
+        get: operations["listDownloads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/downloads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bir indirmenin durumu */
+        get: operations["getDownload"];
+        put?: never;
+        post?: never;
+        /**
+         * Tamamlanmış ya da iptal edilmiş indirmeyi dosyalarıyla siler
+         * @description Süren, duraklatılmış ya da başarısız indirme için önce iptal gerekir (409).
+         */
+        delete: operations["deleteDownload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/downloads/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İndirmeyi duraklatır
+         * @description Bekleyen ya da süren indirme durur; indirilen baytlar korunur. Süren indirme en geç
+         *     bir saniye içinde durur.
+         */
+        post: operations["pauseDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/downloads/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İndirmeye devam eder
+         * @description Duraklatılmış ya da başarısız indirme yeniden kuyruğa alınır ve kaldığı bayttan
+         *     (HTTP Range) devam eder.
+         */
+        post: operations["resumeDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/downloads/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İndirmeyi iptal eder
+         * @description İndirilen dosyalar silinir; kayıt "iptal edildi" olarak geçmişte kalır.
+         *     Tamamlanmış indirme iptal edilemez (409); silmek için DELETE kullanılır.
+         */
+        post: operations["cancelDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -175,6 +303,8 @@ export interface paths {
          *     `data` alanı bir `StreamEvent` (JSON) içerir.
          *
          *     - `system.resources`: yaklaşık 2 sn'de bir; `data` bir `Resources`.
+         *     - `model.download.updated`: indirme durumu ya da ilerlemesi değişti (yaklaşık saniyede bir);
+         *       `data` bir `ModelDownload`.
          *     - Olay veriyolundaki diğer olaylar (ör. `system.ping.completed`) olduğu gibi iletilir.
          *       Redis erişilemezse bu olaylar gelmez, kaynak ölçümleri gelmeye devam eder.
          *     - 15 sn'de bir `:` ile başlayan yorum satırı (bağlantıyı canlı tutar).
@@ -516,6 +646,8 @@ export interface components {
             trust_remote_code: boolean;
             /** @description Son Hugging Face Hub kontrolü; hiç denenmediyse yok */
             hub?: components["schemas"]["HubCheck"];
+            /** @description Sürümün güncel (iptal edilmemiş) indirmesi; yoksa alan yok */
+            download?: components["schemas"]["ModelDownload"];
         };
         ModelSummary: {
             key: string;
@@ -553,6 +685,52 @@ export interface components {
         };
         ModelDetailResponse: {
             data: components["schemas"]["ModelDetail"];
+            meta: components["schemas"]["Meta"];
+        };
+        /**
+         * @description `pending`: kuyrukta · `downloading`: iniyor · `paused`: duraklatıldı (baytlar korunur) ·
+         *     `completed`: bütün baytlar indi, boyutlar katalogla uyuşuyor; SHA-256 henüz doğrulanmadı ·
+         *     `failed`: durdu, `error` nedenini söyler; devam ettirilebilir · `cancelled`: dosyalar silindi.
+         * @enum {string}
+         */
+        DownloadStatus: "pending" | "downloading" | "paused" | "completed" | "failed" | "cancelled";
+        ModelDownload: {
+            /** Format: uuid */
+            id: string;
+            model_key: string;
+            model_name: string;
+            version: string;
+            status: components["schemas"]["DownloadStatus"];
+            /** @description İndirmenin oluşturulduğu andaki katalog revizyonu */
+            source_revision: string;
+            files_total: number;
+            /** Format: int64 */
+            bytes_total: number;
+            /** Format: int64 */
+            bytes_done: number;
+            /**
+             * Format: int64
+             * @description Yalnızca iniyorken; yumuşatılmış bayt/sn
+             */
+            speed_bps?: number;
+            current_file?: string;
+            /** @description Başarısız ya da sahipsiz kalıp duraklatılmış indirmenin nedeni */
+            error?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+        };
+        ModelDownloadResponse: {
+            data: components["schemas"]["ModelDownload"];
+            meta: components["schemas"]["Meta"];
+        };
+        ModelDownloadListResponse: {
+            data: components["schemas"]["ModelDownload"][];
             meta: components["schemas"]["Meta"];
         };
         ResourcesResponse: {
@@ -623,7 +801,9 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        DownloadID: string;
+    };
     requestBodies: never;
     headers: {
         /** @description İstek kimliği; istemci geçerli bir değer gönderdiyse aynısı döner. */
@@ -818,6 +998,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelDetailResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startModelDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description İndirme kuyruğa alındı */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownloadResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDownloads: {
+        parameters: {
+            query?: {
+                include_cancelled?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description İndirmeler */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownloadListResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DownloadID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description İndirme */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownloadResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DownloadID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Silindi */
+            204: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    pauseDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DownloadID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Güncel indirme */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownloadResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resumeDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DownloadID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Güncel indirme */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownloadResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DownloadID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Güncel indirme */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownloadResponse"];
                 };
             };
             default: components["responses"]["Error"];

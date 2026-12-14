@@ -180,6 +180,36 @@ func (e DeviceStatus) Valid() bool {
 	}
 }
 
+// Defines values for DownloadStatus.
+const (
+	DownloadCancelled   DownloadStatus = "cancelled"
+	DownloadCompleted   DownloadStatus = "completed"
+	DownloadDownloading DownloadStatus = "downloading"
+	DownloadFailed      DownloadStatus = "failed"
+	DownloadPaused      DownloadStatus = "paused"
+	DownloadPending     DownloadStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DownloadStatus enum.
+func (e DownloadStatus) Valid() bool {
+	switch e {
+	case DownloadCancelled:
+		return true
+	case DownloadCompleted:
+		return true
+	case DownloadDownloading:
+		return true
+	case DownloadFailed:
+		return true
+	case DownloadPaused:
+		return true
+	case DownloadPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EngineReachability.
 const (
 	EngineNotConfigured EngineReachability = "not_configured"
@@ -487,6 +517,11 @@ type DiskStats struct {
 	UsedPercent float64 `json:"used_percent"`
 }
 
+// DownloadStatus `pending`: kuyrukta · `downloading`: iniyor · `paused`: duraklatıldı (baytlar korunur) ·
+// `completed`: bütün baytlar indi, boyutlar katalogla uyuşuyor; SHA-256 henüz doğrulanmadı ·
+// `failed`: durdu, `error` nedenini söyler; devam ettirilebilir · `cancelled`: dosyalar silindi.
+type DownloadStatus string
+
 // EngineBackend defines model for EngineBackend.
 type EngineBackend struct {
 	Available bool          `json:"available"`
@@ -730,6 +765,48 @@ type ModelDevices struct {
 	Mps DeviceStatus `json:"mps"`
 }
 
+// ModelDownload defines model for ModelDownload.
+type ModelDownload struct {
+	BytesDone   int64     `json:"bytes_done"`
+	BytesTotal  int64     `json:"bytes_total"`
+	CreatedAt   time.Time `json:"created_at"`
+	CurrentFile *string   `json:"current_file,omitempty"`
+
+	// Error Başarısız ya da sahipsiz kalıp duraklatılmış indirmenin nedeni
+	Error      *string            `json:"error,omitempty"`
+	FilesTotal int                `json:"files_total"`
+	FinishedAt *time.Time         `json:"finished_at,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
+	ModelKey   string             `json:"model_key"`
+	ModelName  string             `json:"model_name"`
+
+	// SourceRevision İndirmenin oluşturulduğu andaki katalog revizyonu
+	SourceRevision string `json:"source_revision"`
+
+	// SpeedBps Yalnızca iniyorken; yumuşatılmış bayt/sn
+	SpeedBps  *int64     `json:"speed_bps,omitempty"`
+	StartedAt *time.Time `json:"started_at,omitempty"`
+
+	// Status `pending`: kuyrukta · `downloading`: iniyor · `paused`: duraklatıldı (baytlar korunur) ·
+	// `completed`: bütün baytlar indi, boyutlar katalogla uyuşuyor; SHA-256 henüz doğrulanmadı ·
+	// `failed`: durdu, `error` nedenini söyler; devam ettirilebilir · `cancelled`: dosyalar silindi.
+	Status    DownloadStatus `json:"status"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	Version   string         `json:"version"`
+}
+
+// ModelDownloadListResponse defines model for ModelDownloadListResponse.
+type ModelDownloadListResponse struct {
+	Data []ModelDownload `json:"data"`
+	Meta Meta            `json:"meta"`
+}
+
+// ModelDownloadResponse defines model for ModelDownloadResponse.
+type ModelDownloadResponse struct {
+	Data ModelDownload `json:"data"`
+	Meta Meta          `json:"meta"`
+}
+
 // ModelFile defines model for ModelFile.
 type ModelFile struct {
 	Path      string  `json:"path"`
@@ -783,11 +860,14 @@ type ModelTask string
 
 // ModelVersionDetail defines model for ModelVersionDetail.
 type ModelVersionDetail struct {
-	Capabilities      []string      `json:"capabilities"`
-	CatalogStatus     CatalogStatus `json:"catalog_status"`
-	Devices           ModelDevices  `json:"devices"`
-	DownloadSizeBytes int64         `json:"download_size_bytes"`
-	Files             []ModelFile   `json:"files"`
+	Capabilities  []string      `json:"capabilities"`
+	CatalogStatus CatalogStatus `json:"catalog_status"`
+	Devices       ModelDevices  `json:"devices"`
+
+	// Download Sürümün güncel (iptal edilmemiş) indirmesi; yoksa alan yok
+	Download          *ModelDownload `json:"download,omitempty"`
+	DownloadSizeBytes int64          `json:"download_size_bytes"`
+	Files             []ModelFile    `json:"files"`
 
 	// Hub Son Hugging Face Hub kontrolü; hiç denenmediyse yok
 	Hub       *HubCheck       `json:"hub,omitempty"`
@@ -870,8 +950,16 @@ type UnavailableMetric struct {
 	Reason string `json:"reason"`
 }
 
+// DownloadID defines model for DownloadID.
+type DownloadID = openapi_types.UUID
+
 // Error defines model for Error.
 type Error = ErrorResponse
+
+// ListDownloadsParams defines parameters for ListDownloads.
+type ListDownloadsParams struct {
+	IncludeCancelled *bool `form:"include_cancelled,omitempty" json:"include_cancelled,omitempty"`
+}
 
 // ListModelsParams defines parameters for ListModels.
 type ListModelsParams struct {

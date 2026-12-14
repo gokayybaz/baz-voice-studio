@@ -34,6 +34,50 @@ type Model struct {
 	UpdatedAt            time.Time       `json:"updated_at"`
 }
 
+type ModelDownload struct {
+	ID               uuid.UUID          `json:"id"`
+	ModelVersionID   uuid.UUID          `json:"model_version_id"`
+	Status           string             `json:"status"`
+	Attempt          int32              `json:"attempt"`
+	SourceRepository string             `json:"source_repository"`
+	SourceRevision   string             `json:"source_revision"`
+	Files            json.RawMessage    `json:"files"`
+	StorageDir       string             `json:"storage_dir"`
+	BytesTotal       int64              `json:"bytes_total"`
+	BytesDone        int64              `json:"bytes_done"`
+	SpeedBps         *int64             `json:"speed_bps"`
+	CurrentFile      *string            `json:"current_file"`
+	Error            *string            `json:"error"`
+	CreatedAt        time.Time          `json:"created_at"`
+	UpdatedAt        time.Time          `json:"updated_at"`
+	StartedAt        pgtype.Timestamptz `json:"started_at"`
+	FinishedAt       pgtype.Timestamptz `json:"finished_at"`
+}
+
+type ModelDownloadsView struct {
+	ID               uuid.UUID          `json:"id"`
+	ModelVersionID   uuid.UUID          `json:"model_version_id"`
+	Status           string             `json:"status"`
+	Attempt          int32              `json:"attempt"`
+	SourceRepository string             `json:"source_repository"`
+	SourceRevision   string             `json:"source_revision"`
+	Files            json.RawMessage    `json:"files"`
+	StorageDir       string             `json:"storage_dir"`
+	BytesTotal       int64              `json:"bytes_total"`
+	BytesDone        int64              `json:"bytes_done"`
+	SpeedBps         *int64             `json:"speed_bps"`
+	CurrentFile      *string            `json:"current_file"`
+	Error            *string            `json:"error"`
+	CreatedAt        time.Time          `json:"created_at"`
+	UpdatedAt        time.Time          `json:"updated_at"`
+	StartedAt        pgtype.Timestamptz `json:"started_at"`
+	FinishedAt       pgtype.Timestamptz `json:"finished_at"`
+	ModelKey         string             `json:"model_key"`
+	ModelName        string             `json:"model_name"`
+	Version          string             `json:"version"`
+	ModelID          uuid.UUID          `json:"model_id"`
+}
+
 type ModelVersion struct {
 	ID                uuid.UUID       `json:"id"`
 	ModelID           uuid.UUID       `json:"model_id"`

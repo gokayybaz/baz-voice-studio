@@ -8,4 +8,4 @@
 | TD-004 | `eslint-config-next` içindeki react/import/jsx-a11y eklentileri ESLint 10'u resmi olarak desteklemiyor (peer uyarısı); kurallar çalışıyor | Spike 01.02 | Eklenti güncellemesi | İzleniyor |
 | TD-005 | Dil tercihi kalıcı değil; `/` her zaman Türkçe açılır. Ayarlar sayfasıyla (backend `settings`) kullanıcı tercihi olarak saklanacak | Spike 01.09 (ADR-021) | 02 | Açık |
 | TD-006 | Ölçülemezlik ve backend kullanılabilirlik nedenleri (`unavailable[].reason`, engine `backends[].reason`) backend'de Türkçe metin olarak üretiliyor; İngilizce arayüzde de Türkçe görünüyor. Neden kodu + istemci çevirisi gerekiyor | Spike 01.10 (ADR-022) | 02 | Açık |
-| TD-007 | Hugging Face kontrolünün hata metni (`hub.last_error`) backend'in teknik metni; İngilizce arayüzde de Türkçe başlıyor (TD-006 ile aynı çözüm: neden kodu + istemci çevirisi) | Spike 02.04 (ADR-027) | 02 | Açık |
+| TD-007 | Hugging Face kontrolünün (`hub.last_error`) ve model indirmenin (`download.error`, 02.05) hata metni backend'in teknik metni; İngilizce arayüzde de Türkçe başlıyor (TD-006 ile aynı çözüm: neden kodu + istemci çevirisi) | Spike 02.04 (ADR-027) | 02 | Açık |

@@ -32,6 +32,13 @@ type Config struct {
 	Worker   WorkerConfig
 	Engine   EngineConfig
 	Registry RegistryConfig
+	Storage  StorageConfig
+}
+
+// StorageConfig locates the local data directory (models, voices, audio).
+type StorageConfig struct {
+	// DataDir is the data root. Empty: <repository>/baz-data in development.
+	DataDir string `env:"BAZ_DATA_DIR"`
 }
 
 // RegistryConfig locates the curated model catalog (ADR-008).

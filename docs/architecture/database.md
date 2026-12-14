@@ -61,6 +61,7 @@ erDiagram
 | `00001_foundation.sql` | 01.05 | `set_updated_at()` tetikleyici fonksiyonu, `users`, `settings`, `system_events` |
 | `00002_model_registry.sql` | 02.01 | `models`, `model_versions`: YAML kataloğun veritabanı kopyası; katalogdan çıkan kayıt `catalog_status = 'removed'` olur (ADR-024) |
 | `00003_model_hub_checks.sql` | 02.04 | `model_version_hub_checks`: sürüm başına son Hugging Face kontrolü (durum, farklar, erişim, sayılar), son deneme ve hatası; `checked_revision` + `checked_files` ile eski sonuç tespiti (ADR-027) |
+| `00004_model_downloads.sql` | 02.05 | `model_downloads` (+ `model_downloads_view`): indirme durumu, deneme sayacı, oluşturulduğu andaki revizyon ve dosya listesi, bayt ilerlemesi, hız; sürüm başına tek canlı ya da tamamlanmış indirme (kısmi tekil indeks, ADR-028) |
 
 - `settings.user_id` boşsa ayar uygulama genelidir. `UNIQUE NULLS NOT DISTINCT (user_id, key)` sayesinde aynı anahtar için birden fazla genel kayıt oluşamaz.
 - `system_events` değiştirilemez bir olay kaydıdır, `updated_at` alanı yoktur. API açılış ve kapanışını (`api.started`, `api.stopped`) buraya yazar.
@@ -92,7 +93,7 @@ erDiagram
 | `voice_model_bindings` | `id, voice_profile_id, model_version_id, status, conditioning_path?, compatibility jsonb, error?` — `unique(voice_profile_id, model_version_id)` |
 | `models` ✅ 02.01 | `id, model_key unique, name, provider, task, description jsonb {tr, en}, homepage?, license_id, license_name, license_url, license_commercial_use (allowed/not_allowed/unknown), license_source jsonb, source (registry/manual), catalog_status (active/removed), catalog_file, content_hash, synced_at` |
 | `model_versions` ✅ 02.01 | `id, model_id, version, source_type, source_repository, source_revision (commit), files jsonb [{path, size_bytes, sha256?}], download_size_bytes, languages jsonb [{code, support}] (GIN), languages_source jsonb, devices jsonb {mps, mlx, cuda, cpu}, runtime, capabilities text[], parameter_count?, trust_remote_code, catalog_status` — `unique(model_id, version)` |
-| `model_downloads` | `id, model_version_id, status (pending/downloading/paused/verifying/completed/failed/cancelled), bytes_total, bytes_done, speed_bps, error?, started_at, finished_at` |
+| `model_downloads` ✅ 02.05 | `id, model_version_id, status (pending/downloading/paused/completed/failed/cancelled), attempt, source_repository, source_revision, files jsonb, storage_dir, bytes_total, bytes_done, speed_bps?, current_file?, error?, started_at?, finished_at?` — sürüm başına tek iptal edilmemiş indirme. Doğrulama (`verifying`) 02.06'da |
 | `model_installations` | `id, model_version_id unique, status (installing/installed/failed/removing), install_path, env_path, measured_memory_mb?, smoke_test jsonb, installed_at` |
 | `model_activations` | `id, installation_id, state (loading/ready/running/stopped/failed), device, load_time_ms?, memory_mb?, started_at, stopped_at, error?` |
 | `generation_jobs` | `id, user_id, project_id?, kind (tts/vc/stt/preview), status, model_version_id, voice_profile_id?, input jsonb (metin/ayarlar), progress, stage, error jsonb?, queued_at, started_at, finished_at` |

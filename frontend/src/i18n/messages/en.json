@@ -429,6 +429,47 @@
         "sizes": "Catalog {catalog} · Hub {hub}",
         "hubSha": "Hub: {sha}"
       }
+    },
+    "download": {
+      "title": "Download",
+      "explain": "Catalog files are downloaded from Hugging Face at the pinned revision into the data directory. A dropped connection resumes where it stopped. File checksums (SHA-256) are not verified yet.",
+      "start": "Download ({size})",
+      "pause": "Pause",
+      "resume": "Resume",
+      "retry": "Retry",
+      "cancel": "Cancel",
+      "delete": "Delete files",
+      "keep": "Keep",
+      "close": "Close",
+      "cancelTitle": "Cancel the download?",
+      "cancelDescription": "Downloaded files are deleted. Downloading again starts from the beginning.",
+      "cancelConfirm": "Cancel and delete",
+      "deleteTitle": "Delete the downloaded files?",
+      "deleteDescription": "Every downloaded file of this version is removed from the data directory. This cannot be undone.",
+      "deleteConfirm": "Delete",
+      "actionFailed": "Action failed: {error}",
+      "progressLabel": "Download progress",
+      "progressText": "{percent} downloaded",
+      "bytes": "{done} / {total}",
+      "speed": "{speed}/s",
+      "remaining": "about {time} left",
+      "currentFile": "Downloading:",
+      "status": {
+        "pending": "Queued",
+        "downloading": "Downloading",
+        "paused": "Paused",
+        "completed": "Downloaded",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "help": {
+        "pending": "The download is queued; the worker will start it shortly.",
+        "downloading": "Files are downloading. Pausing keeps the downloaded bytes.",
+        "paused": "Downloaded bytes are kept; resuming continues where it stopped.",
+        "completed": "Every file arrived and its size matches the catalog. SHA-256 verification and installation have not been done yet.",
+        "failed": "The download stopped. Downloaded bytes are kept; retrying continues where it stopped.",
+        "cancelled": "The download was cancelled; its files were deleted."
+      }
     }
   }
 }

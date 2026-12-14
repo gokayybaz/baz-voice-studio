@@ -71,7 +71,7 @@ baz-data/
 ├── models/
 │   ├── installed/<model_id>/<version>/   # Doğrulanmış ağırlıklar
 │   ├── cache/                            # HF cache (HF_HOME buraya yönlenir)
-│   ├── downloads/<download_id>.part      # Devam ettirilebilir kısmi indirmeler
+│   ├── downloads/<download_id>/          # İndirilen dosyalar; inmekte olan <dosya>.part (02.05)
 │   └── environments/<model_id>/          # Model başına uv sanal ortamı
 ├── voices/
 │   ├── references/<voice_id>/            # Orijinal referans kayıtlar

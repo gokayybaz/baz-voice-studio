@@ -123,3 +123,36 @@ test("Hugging Face kontrolü çalışır; Hub'a ulaşılamasa da sonuç kaydedil
   if (hub.status) expect(hub.status).toBe("verified"); // repodaki katalog Hub ile uyuşuyor
   expect(hub.stale).toBe(false);
 });
+
+test("indirme başlatılır, duraklatılır ve iptal edilince dosyaları silinir", async ({
+  request,
+}) => {
+  // Ağ erişimi CI'da garanti değil: akış Hub'a ulaşılsa da ulaşılamasa da aynı sonuçlanmalı.
+  const started = await request.post(`${API}/models/xtts-v2/versions/v2.0/download`);
+  expect(started.status()).toBe(202);
+  const { id, status, bytes_total } = (await started.json()).data;
+  expect(["pending", "downloading"]).toContain(status);
+  expect(bytes_total).toBeGreaterThan(1_000_000_000);
+
+  // Aynı sürüm için ikinci indirme reddedilir.
+  expect((await request.post(`${API}/models/xtts-v2/versions/v2.0/download`)).status()).toBe(409);
+
+  const paused = await request.post(`${API}/downloads/${id}/pause`);
+  // Hub'a ulaşılamadıysa indirme bu arada başarısız olmuş olabilir: duraklatılamaz (409).
+  expect([200, 409]).toContain(paused.status());
+
+  const cancelled = await request.post(`${API}/downloads/${id}/cancel`);
+  expect(cancelled.status()).toBe(200);
+  expect((await cancelled.json()).data.status).toBe("cancelled");
+
+  // İptal edilen varsayılan listede yok, geçmişte var; ayrıntıda sürümde indirme yok.
+  const list = (await (await request.get(`${API}/downloads`)).json()).data as { id: string }[];
+  expect(list.some((d) => d.id === id)).toBe(false);
+  const all = (await (await request.get(`${API}/downloads?include_cancelled=true`)).json())
+    .data as { id: string }[];
+  expect(all.some((d) => d.id === id)).toBe(true);
+  const detail = (await (await request.get(`${API}/models/xtts-v2`)).json()).data;
+  expect(
+    detail.versions.find((v: { version: string }) => v.version === "v2.0").download,
+  ).toBeUndefined();
+});

@@ -27,8 +27,9 @@ Durumlar: ⬜ Bekliyor · 🟦 Devam ediyor · ✅ Tamamlandı · ⛔ Bloke
 | 02.02 | Model Explorer API (filtreler) | `GET /models` (görev, dil + destek seviyesi, cihaz + durum, ticari kullanım, arama), `GET /models/{key}`, sözleşme | Filtreler gerçek DB'de doğru; geçersiz filtre 400; test edilmemiş model "uyumlu" listelenmez | 02.01 | ✅ |
 | 02.03 | Model Explorer UI | `/models/explore`: filtreler (adreste), model kartları, sağ panelde ayrıntı, lisans ve "test edilmedi" etiketleri | Gerçek katalog gösterilir; test edilmemiş model uyumlu görünmez; dört durum; a11y + mobil | 02.02 | ✅ |
 | 02.04 | Hugging Face Hub metadata | Sabit revizyonu Hub'da sorgulama, dosya/boyut/SHA-256 karşılaştırması, erişim ve sayılar, `POST /models/{key}/hub-check`, `registry hub-check`, ayrıntı panelinde Hub bölümü | Katalog Hub'la uyuşuyor ya da farklar dosya dosya görünüyor; Hub erişilemezse son sonuç korunuyor; katalog değişince sonuç eski | 02.02 | ✅ |
+| 02.05 | Download Manager | Sabit revizyondan dosya dosya indirme, HTTP Range ile devam, duraklat/devam/iptal/sil, süreçler arası durdurma, kapanış/çökme sonrası toparlama, disk alanı ve boyut kontrolü, `model_downloads`, `/downloads` uçları, `model.download.updated` olayı, ayrıntı panelinde indirme bölümü | Gerçek Hub'dan indirme duraklatılıp devam ettirilince doğru baytlar (SHA-256 uyuşuyor); iptal dosyaları siler; boyut farkı ve disk yetersizliği açık nedenle durur | 02.04 | ✅ |
 
-Taslak: 02.05 Download Manager (streaming, resume, pause, cancel) · 02.06 Checksum doğrulama + lisans onayı · 02.07 İzole runtime ortamı (uv venv) + Installation Manager · 02.08 Runtime Manager + JSON-RPC runtime host · 02.09 Resource Manager + donanım uyumluluğu · 02.10 Model aktivasyonu + global aktif model durumu · 02.11 Job Queue sayfası · 02.12 Faz kapanışı
+Taslak: 02.06 Checksum doğrulama + lisans onayı · 02.07 İzole runtime ortamı (uv venv) + Installation Manager · 02.08 Runtime Manager + JSON-RPC runtime host · 02.09 Resource Manager + donanım uyumluluğu · 02.10 Model aktivasyonu + global aktif model durumu · 02.11 Job Queue sayfası · 02.12 Faz kapanışı
 
 ## Phase 03 — Voice Cloning (taslak)
 

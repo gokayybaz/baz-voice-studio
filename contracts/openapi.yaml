@@ -21,6 +21,8 @@ tags:
     description: Sistem durumu ve izleme
   - name: models
     description: Model kataloğu (registry/catalog, ADR-008, ADR-024)
+  - name: downloads
+    description: Model indirmeleri (ADR-028)
 paths:
   /system/health:
     get:
@@ -264,6 +266,167 @@ paths:
                 $ref: "#/components/schemas/ModelDetailResponse"
         default:
           $ref: "#/components/responses/Error"
+  /models/{key}/versions/{version}/download:
+    post:
+      operationId: startModelDownload
+      tags: [downloads]
+      summary: Model sürümünü indirmeye başlar
+      description: |
+        Sürümün katalogdaki dosyalarını, sabit revizyonda Hugging Face'ten veri dizinine
+        indirir (ADR-028). İndirme arka planda çalışır; yanıt kuyruğa alınmış indirmedir,
+        ilerleme `model.download.updated` olaylarıyla ve `GET /downloads/{id}` ile izlenir.
+        Bir sürümün aynı anda tek bir (iptal edilmemiş) indirmesi olur: varsa 409.
+        Bütünlük (SHA-256) doğrulaması bu uçta yapılmaz; tamamlanan indirme "doğrulanmadı"dır.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9._-]{0,63}$"
+      responses:
+        "202":
+          description: İndirme kuyruğa alındı
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDownloadResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /downloads:
+    get:
+      operationId: listDownloads
+      tags: [downloads]
+      summary: Model indirmelerini listeler
+      description: En yeniden eskiye, en fazla 200 kayıt. İptal edilenler varsayılan olarak listelenmez.
+      parameters:
+        - name: include_cancelled
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: İndirmeler
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDownloadListResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /downloads/{id}:
+    get:
+      operationId: getDownload
+      tags: [downloads]
+      summary: Bir indirmenin durumu
+      parameters:
+        - $ref: "#/components/parameters/DownloadID"
+      responses:
+        "200":
+          description: İndirme
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDownloadResponse"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteDownload
+      tags: [downloads]
+      summary: Tamamlanmış ya da iptal edilmiş indirmeyi dosyalarıyla siler
+      description: Süren, duraklatılmış ya da başarısız indirme için önce iptal gerekir (409).
+      parameters:
+        - $ref: "#/components/parameters/DownloadID"
+      responses:
+        "204":
+          description: Silindi
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+        default:
+          $ref: "#/components/responses/Error"
+  /downloads/{id}/pause:
+    post:
+      operationId: pauseDownload
+      tags: [downloads]
+      summary: İndirmeyi duraklatır
+      description: |
+        Bekleyen ya da süren indirme durur; indirilen baytlar korunur. Süren indirme en geç
+        bir saniye içinde durur.
+      parameters:
+        - $ref: "#/components/parameters/DownloadID"
+      responses:
+        "200":
+          description: Güncel indirme
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDownloadResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /downloads/{id}/resume:
+    post:
+      operationId: resumeDownload
+      tags: [downloads]
+      summary: İndirmeye devam eder
+      description: |
+        Duraklatılmış ya da başarısız indirme yeniden kuyruğa alınır ve kaldığı bayttan
+        (HTTP Range) devam eder.
+      parameters:
+        - $ref: "#/components/parameters/DownloadID"
+      responses:
+        "200":
+          description: Güncel indirme
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDownloadResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /downloads/{id}/cancel:
+    post:
+      operationId: cancelDownload
+      tags: [downloads]
+      summary: İndirmeyi iptal eder
+      description: |
+        İndirilen dosyalar silinir; kayıt "iptal edildi" olarak geçmişte kalır.
+        Tamamlanmış indirme iptal edilemez (409); silmek için DELETE kullanılır.
+      parameters:
+        - $ref: "#/components/parameters/DownloadID"
+      responses:
+        "200":
+          description: Güncel indirme
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDownloadResponse"
+        default:
+          $ref: "#/components/responses/Error"
   /events:
     get:
       operationId: streamEvents
@@ -274,6 +437,8 @@ paths:
         `data` alanı bir `StreamEvent` (JSON) içerir.
 
         - `system.resources`: yaklaşık 2 sn'de bir; `data` bir `Resources`.
+        - `model.download.updated`: indirme durumu ya da ilerlemesi değişti (yaklaşık saniyede bir);
+          `data` bir `ModelDownload`.
         - Olay veriyolundaki diğer olaylar (ör. `system.ping.completed`) olduğu gibi iletilir.
           Redis erişilemezse bu olaylar gelmez, kaynak ölçümleri gelmeye devam eder.
         - 15 sn'de bir `:` ile başlayan yorum satırı (bağlantıyı canlı tutar).
@@ -288,6 +453,14 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 components:
+  parameters:
+    DownloadID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   headers:
     RequestID:
       description: İstek kimliği; istemci geçerli bir değer gönderdiyse aynısı döner.
@@ -858,6 +1031,9 @@ components:
         hub:
           $ref: "#/components/schemas/HubCheck"
           description: Son Hugging Face Hub kontrolü; hiç denenmediyse yok
+        download:
+          $ref: "#/components/schemas/ModelDownload"
+          description: Sürümün güncel (iptal edilmemiş) indirmesi; yoksa alan yok
     ModelSummary:
       type: object
       additionalProperties: false
@@ -932,6 +1108,82 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/ModelDetail"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    DownloadStatus:
+      type: string
+      enum: [pending, downloading, paused, completed, failed, cancelled]
+      x-enum-varnames: [DownloadPending, DownloadDownloading, DownloadPaused, DownloadCompleted, DownloadFailed, DownloadCancelled]
+      description: |
+        `pending`: kuyrukta · `downloading`: iniyor · `paused`: duraklatıldı (baytlar korunur) ·
+        `completed`: bütün baytlar indi, boyutlar katalogla uyuşuyor; SHA-256 henüz doğrulanmadı ·
+        `failed`: durdu, `error` nedenini söyler; devam ettirilebilir · `cancelled`: dosyalar silindi.
+    ModelDownload:
+      type: object
+      additionalProperties: false
+      required: [id, model_key, model_name, version, status, source_revision, files_total, bytes_total, bytes_done, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        model_key:
+          type: string
+        model_name:
+          type: string
+        version:
+          type: string
+        status:
+          $ref: "#/components/schemas/DownloadStatus"
+        source_revision:
+          type: string
+          description: İndirmenin oluşturulduğu andaki katalog revizyonu
+        files_total:
+          type: integer
+        bytes_total:
+          type: integer
+          format: int64
+        bytes_done:
+          type: integer
+          format: int64
+        speed_bps:
+          type: integer
+          format: int64
+          description: Yalnızca iniyorken; yumuşatılmış bayt/sn
+        current_file:
+          type: string
+        error:
+          type: string
+          description: Başarısız ya da sahipsiz kalıp duraklatılmış indirmenin nedeni
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+    ModelDownloadResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/ModelDownload"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    ModelDownloadListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelDownload"
         meta:
           $ref: "#/components/schemas/Meta"
     ResourcesResponse:

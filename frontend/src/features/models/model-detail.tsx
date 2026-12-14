@@ -12,6 +12,7 @@ import { ApiError, type ModelDetail, type ModelVersionDetail } from "@/lib/api/c
 import { formatBytes } from "@/lib/format/bytes";
 
 import { CommercialBadge, DeviceStatusBadge, RemoteCodeBadge, SupportBadge } from "./badges";
+import { DownloadSection } from "./download-section";
 import { DEVICES } from "./filters";
 import { HubCheckButton, HubSection } from "./hub-section";
 import { useModel } from "./queries";
@@ -63,7 +64,7 @@ function useDate() {
     });
 }
 
-function VersionSection({ version }: { version: ModelVersionDetail }) {
+function VersionSection({ modelKey, version }: { modelKey: string; version: ModelVersionDetail }) {
   const t = useTranslations("models");
   const locale = useLocale();
   const date = useDate();
@@ -117,6 +118,12 @@ function VersionSection({ version }: { version: ModelVersionDetail }) {
           )}
         </Fact>
       </dl>
+
+      {version.catalog_status === "active" || version.download ? (
+        <Block title={t("download.title")}>
+          <DownloadSection modelKey={modelKey} version={version} />
+        </Block>
+      ) : null}
 
       {version.catalog_status === "active" || version.hub ? (
         <Block title={t("hub.title")}>
@@ -269,7 +276,7 @@ function DetailBody({ model }: { model: ModelDetail }) {
       {versions.map((v) => (
         <div key={v.version} className="space-y-5">
           <Separator />
-          <VersionSection version={v} />
+          <VersionSection modelKey={model.key} version={v} />
         </div>
       ))}
 

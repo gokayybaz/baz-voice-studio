@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Eklendi
 
+- **Spike 02.05 — Download Manager:** model sürümleri sabit revizyonda Hugging Face'ten `baz-data/models/downloads/<id>/` altına indiriliyor. Bağlantı koparsa ya da uygulama kapanırsa HTTP Range ile kaldığı yerden devam ediyor; duraklatma, devam, iptal (dosyalar silinir) ve tamamlanmış indirmeyi silme var. Hub'daki boyut katalogdan farklıysa ya da disk alanı yetmiyorsa açık bir nedenle duruyor. Model Kaşifi ayrıntısında her sürüm için indirme bölümü: ilerleme, hız, kalan süre, inen dosya; canlı güncelleme `model.download.updated` SSE olayıyla. `POST /api/v1/models/{key}/versions/{version}/download`, `GET/DELETE /api/v1/downloads/{id}`, `POST …/pause|resume|cancel`, `baz-server downloads`. Yeni tablo `model_downloads`, yeni değişken `BAZ_DATA_DIR`. SHA-256 doğrulaması 02.06'da.
 - **Spike 02.04 — Hugging Face Hub metadata:** katalogdaki her etkin sürüm, sabit revizyonunda Hugging Face ile karşılaştırılıyor (dosya varlığı, boyut, LFS SHA-256; depo/revizyon yok durumları). Erişim onayı, indirme/beğeni sayısı, son değişiklik ve Hub lisans etiketi kaydediliyor. `POST /api/v1/models/{key}/hub-check`, `baz-server registry hub-check [anahtar]`, Model Kaşifi ayrıntısında Hugging Face bölümü ve "Hugging Face ile karşılaştır" düğmesi. Hub katalogu değiştirmiyor; erişilemezse son sonuç korunuyor; katalog değişince sonuç "eski" sayılıyor. Yeni tablo `model_version_hub_checks`, yeni değişken `BAZ_HF_ENDPOINT`.
 - **Spike 02.03 — Model Explorer UI:** `/models/explore` sayfası: arama, görev, dil (+ yalnızca resmi destek), cihaz (+ test edilmemişleri dahil et) ve ticari kullanım filtreleri; filtreler ve seçili model adres çubuğunda (paylaşılabilir). Model kartları ticari kullanım, Türkçe destek seviyesi, "BAZ'da test edilmedi" ve uzak kod uyarısını gösterir. Sağ panelde ayrıntı: lisans ve kaynağı, depo ve commit, cihaz durumları, diller, dosyalar ve sağlama toplamları, kaldırılmış sürümler. Cihaz filtresi boş döndüğünde neden boş olduğu açıklanır.
 - **Spike 02.02 — Model Explorer API:** `GET /api/v1/models` (görev, dil ve destek seviyesi, cihaz ve durum, ticari kullanım, metin araması; geçersiz filtrede alan alan 400), `GET /api/v1/models/{key}` (kaynak depo ve commit, dosyalar, iddia kaynakları, kaldırılmış sürümler). Cihaz filtresi yalnızca doğrulanmış veya yazarın iddia ettiği desteği "uyumlu" sayar.
@@ -26,6 +27,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Değişti
 
+- Disk ölçümü (Donanım İzleme) artık API'nin çalışma dizini yerine veri dizininin dosya sistemini raporluyor (02.05).
+- `worker` komutu artık veritabanına da bağlanıyor (indirme görevleri, 02.05).
 - Etkin faz Phase 02 oldu. Sayfa hazırlığı artık etkin fazda sayfa sayfa işaretleniyor (`ready`); Kurulu Modeller, Model Yöneticisi ve İş Kuyruğu yer tutucuları ilgili spike'ı gösteriyor. Genel Bakış'taki hızlı işlemlere Model Kaşifi eklendi.
 - Ayarlar sayfası Phase 01'den Phase 02'ye alındı (backend ayar uçları gerektiriyor).
 - `make test-all` artık uçtan uca testleri de çalıştırıyor.
@@ -35,3 +38,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 - Hiçbir bileşenin okumadığı ortam değişkenleri `.env.example`'dan çıkarıldı (`x-baz-planned`); `NEXT_PUBLIC_BAZ_API_URL` `frontend/.env.example`'a taşındı.
 - Varsayılan portlar çakışmayan bir düzene taşındı: web 3410, API 8410, AI engine 8420, PostgreSQL 5442, Redis 6389 (ADR-012).
 - Minimum Node.js sürümü 22'den 24.15'e yükseltildi (Vitest 5 / jsdom 31 gereksinimi).
+
+### Düzeltildi
+
+- Ortak `Progress` bileşeni değeri Radix'e iletmiyordu; ilerleme çubukları ekran okuyuculara bildirilmiyordu (`aria-valuenow` yoktu). Donanım İzleme çubukları da düzeldi (02.05).
