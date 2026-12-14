@@ -153,7 +153,7 @@
     },
     "modelsExplore": {
       "title": "Model Kaşifi",
-      "description": "Lisansı ve Türkçe desteği doğrulanmış modelleri keşfetme."
+      "description": "Katalogdaki modeller: görev, dil desteği, lisans ve cihaz uyumluluğu, kaynaklarıyla."
     },
     "modelsInstalled": {
       "title": "Kurulu Modeller",
@@ -267,6 +267,124 @@
       "label": "Sistem durumu",
       "system": "Sistem",
       "memory": "RAM {percent}%"
+    }
+  },
+  "models": {
+    "filters": {
+      "label": "Filtreler",
+      "search": "Ara",
+      "searchPlaceholder": "Ad, anahtar ya da sağlayıcı",
+      "task": "Görev",
+      "language": "Dil",
+      "officialOnly": "Yalnızca resmi destek",
+      "device": "Cihaz",
+      "includeUntested": "Test edilmemişleri de göster",
+      "commercialUse": "Ticari kullanım",
+      "any": "Tümü",
+      "clear": "Filtreleri temizle",
+      "count": "{count, number} model",
+      "languageHint": "Dil seçince kullanılabilir",
+      "deviceHint": "Cihaz seçince kullanılabilir"
+    },
+    "task": {
+      "tts": "Metinden sese",
+      "stt": "Konuşma tanıma",
+      "voice_conversion": "Ses dönüştürme",
+      "enhancement": "Ses iyileştirme",
+      "separation": "Kaynak ayırma",
+      "vad": "Konuşma algılama"
+    },
+    "commercial": {
+      "allowed": "Ticari kullanım serbest",
+      "not_allowed": "Ticari kullanım yasak",
+      "unknown": "Ticari kullanım belirsiz"
+    },
+    "commercialShort": {
+      "allowed": "Serbest",
+      "not_allowed": "Yasak",
+      "unknown": "Belirsiz"
+    },
+    "support": {
+      "official": "Resmi",
+      "community": "Topluluk",
+      "experimental": "Deneysel",
+      "unverified": "Doğrulanmadı"
+    },
+    "supportHelp": {
+      "official": "Model yazarının kartında listeleniyor",
+      "community": "Üçüncü taraf ince ayarı",
+      "experimental": "Çalışabilir ama yazar listelemiyor",
+      "unverified": "İddia var, kaynak doğrulanmadı"
+    },
+    "deviceStatus": {
+      "verified": "BAZ'da doğrulandı",
+      "claimed": "Yazar destekliyor",
+      "untested": "Test edilmedi",
+      "unsupported": "Desteklenmiyor"
+    },
+    "deviceStatusHelp": {
+      "verified": "Bu cihazda BAZ'da test edildi",
+      "claimed": "Model yazarı destekliyor diyor; BAZ'da test edilmedi",
+      "untested": "Bu cihaz için bilgi yok",
+      "unsupported": "Bu cihazda çalışmadığı biliniyor"
+    },
+    "card": {
+      "turkish": "Türkçe",
+      "turkishNone": "Türkçe yok",
+      "languages": "{count, number} dil",
+      "untested": "BAZ'da test edilmedi",
+      "verifiedOn": "Doğrulandı: {devices}",
+      "claimedOn": "Yazara göre: {devices}",
+      "downloadSize": "İndirme",
+      "versions": "{count, number} sürüm",
+      "remoteCode": "Uzak kod çalıştırır",
+      "license": "Lisans",
+      "details": "Ayrıntılar",
+      "detailsFor": "{name} ayrıntıları"
+    },
+    "empty": {
+      "catalogTitle": "Katalog boş",
+      "catalogNote": "registry/catalog klasöründe model tanımı yok ya da API açılışta katalogu senkronlamadı.",
+      "noMatchTitle": "Eşleşen model yok",
+      "noMatchNote": "Filtreleri gevşetin ya da temizleyin.",
+      "deviceTitle": "Bu cihaz için doğrulanmış model yok",
+      "deviceNote": "Hiçbir model BAZ'da henüz bu cihazda test edilmedi ve yazarın destek beyanı da yok. Test edilmemiş modeller uyumluymuş gibi listelenmez.",
+      "showUntested": "Test edilmemişleri de göster"
+    },
+    "error": {
+      "title": "Katalog yüklenemedi",
+      "detailTitle": "Model ayrıntısı yüklenemedi",
+      "notFound": "Bu model katalogda yok. Adres eski olabilir."
+    },
+    "detail": {
+      "title": "Model ayrıntısı",
+      "select": "Ayrıntılarını görmek için bir model seçin.",
+      "homepage": "Model sayfası",
+      "license": "Lisans",
+      "licenseText": "Lisans metni",
+      "source": "Kaynak",
+      "checkedAt": "{date} tarihinde kontrol edildi",
+      "version": "Sürüm {version}",
+      "removed": "Katalogdan kaldırıldı",
+      "runtime": "Çalışma ortamı",
+      "repository": "Depo",
+      "revision": "Revizyon",
+      "parameters": "Parametre",
+      "downloadSize": "İndirme boyutu",
+      "downloadSizeNote": "Katalogdaki dosya boyutlarının toplamı",
+      "remoteCode": "Uzak kod",
+      "remoteCodeYes": "Model deposundaki Python kodunu çalıştırır",
+      "remoteCodeNo": "Hayır",
+      "capabilities": "Yetenekler",
+      "devices": "Cihazlar",
+      "languages": "Diller",
+      "languagesSource": "Dil listesinin kaynağı",
+      "languagesSourceMissing": "Dil listesinin kaynağı katalogda yok.",
+      "files": "Dosyalar",
+      "noChecksum": "Sağlama toplamı yok",
+      "syncedAt": "Katalogla son eşitleme: {date}",
+      "catalogFile": "Katalog dosyası",
+      "external": "(yeni sekmede açılır)"
     }
   }
 }

@@ -1,9 +1,9 @@
 # Proje Durumu — BAZ Voice Studio
 
-**Son güncelleme:** 2026-12-14
+**Son güncelleme:** 2026-12-15
 **Aktif faz:** Phase 02 — Model Infrastructure
 **Aktif spike:** —
-**Sıradaki spike:** 02.03 — Model Explorer UI
+**Sıradaki spike:** 02.04 — Hugging Face Hub metadata entegrasyonu
 
 ## Phase 01 — Foundation
 
@@ -27,14 +27,15 @@
 | Spike | Ad | Durum | Başlangıç | Tamamlanma | Commit | Testler | Sonraki |
 |-------|----|-------|-----------|------------|--------|---------|---------|
 | 02.01 | Registry şeması + YAML katalog senkronu | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | `0d3e0f7`, `fc0d5d2` (`git log --grep "Spike 02.01"`) | GitHub Actions 7/7 ✔ (2. çalıştırma; 1.'si smoke'ta ❌) · registry birim 23/23 ✔ · DB senkron 4/4 (yaşam döngüsü, atomiklik, eşzamanlılık) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` ✔ · canlı: geçersiz katalogda API başlamadı ✔ | 02.02 |
-| 02.02 | Model Explorer API (filtreler) | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | bu commit (`git log --grep "Spike 02.02"`) | sözleşme testleri 6 ✔ · DB filtre testleri 18 durum + kaldırılan model ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 4/4 ✔ · canlı API ✔ | 02.03 |
+| 02.02 | Model Explorer API (filtreler) | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | `4192ff9` | sözleşme testleri 6 ✔ · DB filtre testleri 18 durum + kaldırılan model ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 4/4 ✔ · canlı API ✔ | 02.03 |
+| 02.03 | Model Explorer UI | ✅ Tamamlandı | 2026-12-14 | 2026-12-15 | bu commit (`git log --grep "Spike 02.03"`) | web 395/395 ✔ (yeni: filtre 15, özet 8, kaşif 13, istemci 3) · Playwright 28/28 (yeni 6: liste, filtre/adres, panel, axe ×2 tema, mobil, API kapalı) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make smoke` 5/5 ✔ · tarayıcı: gerçek API ✔ | 02.04 |
 
 ## Fazlar
 
 | Faz | Ad | Durum |
 |-----|----|-------|
 | 01 | Foundation | ✅ Tamamlandı (12/12) — [rapor](docs/reports/phase-01.md) |
-| 02 | Model Infrastructure | 🔄 2/12 |
+| 02 | Model Infrastructure | 🔄 3/12 |
 | 03 | Voice Cloning | ⬜ |
 | 04 | TTS Studio | ⬜ |
 | 05 | Audio Tools | ⬜ |
@@ -58,6 +59,6 @@ Web 3410 · API 8410 · AI engine 8420 · PostgreSQL 5442 · Redis 6389
 
 - Model lisansları ve Türkçe destek seviyeleri: katalogdaki 2 model için kaynaklı, diğerleri bekliyor (TD-002).
 - Phase 07'ye kadar API kimlik doğrulaması yok, yalnızca localhost (TD-001).
-- Dil tercihi kalıcı değil; Ayarlar sayfası Phase 02'ye alındı (TD-005).
+- Dil tercihi kalıcı değil; Ayarlar sayfası Phase 02'ye alındı (TD-005). Phase 02 spike taslağında Ayarlar için ayrılmış bir spike yok; planlanması gerekiyor.
 - Ölçüm nedenleri İngilizce arayüzde Türkçe görünüyor (TD-006).
 - macOS'ta GPU kullanımı ölçülmüyor (yönetici yetkisi gerektirir; bilinçli karar, ADR-022).

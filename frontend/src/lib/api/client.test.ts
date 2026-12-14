@@ -4,6 +4,8 @@ import {
   ApiError,
   createApiClient,
   DEFAULT_API_URL,
+  fetchModel,
+  fetchModels,
   fetchSystemHealth,
   type Health,
 } from "./client";
@@ -86,5 +88,47 @@ describe("fetchSystemHealth", () => {
     expect((fetchMock.mock.calls[0]?.[0] as Request).url).toBe(
       "http://127.0.0.1:9999/api/v1/system/health",
     );
+  });
+});
+
+describe("fetchModels", () => {
+  it("liste parametrelerini virgülle ayrılmış tek parametre olarak gönderir", async () => {
+    const fetchMock = mockFetch(200, { data: [], meta: { request_id: "m1" } });
+    await fetchModels(
+      {
+        task: "tts",
+        language: "tr",
+        language_support: ["official"],
+        device: "mps",
+        device_status: ["verified", "claimed", "untested"],
+        q: "100%",
+      },
+      createApiClient({ fetch: fetchMock }),
+    );
+    const url = new URL((fetchMock.mock.calls[0]?.[0] as Request).url);
+    expect(url.pathname).toBe("/api/v1/models");
+    expect(url.searchParams.getAll("device_status")).toEqual(["verified,claimed,untested"]);
+    expect(url.searchParams.get("language_support")).toBe("official");
+    expect(url.searchParams.get("q")).toBe("100%"); // kodlanarak gönderilir, API 400 vermez
+    expect(url.search).toContain("q=100%25");
+  });
+
+  it("filtre yokken sorgu dizgesi eklemez", async () => {
+    const fetchMock = mockFetch(200, { data: [], meta: { request_id: "m2" } });
+    await fetchModels({}, createApiClient({ fetch: fetchMock }));
+    expect((fetchMock.mock.calls[0]?.[0] as Request).url).toBe(`${DEFAULT_API_URL}/models`);
+  });
+});
+
+describe("fetchModel", () => {
+  it("anahtarı yola kodlayarak yazar ve 404'ü ApiError'a çevirir", async () => {
+    const fetchMock = mockFetch(404, {
+      error: { code: "NOT_FOUND", message: "Model bulunamadı.", request_id: "m3" },
+    });
+    const error = await fetchModel("a/b", createApiClient({ fetch: fetchMock })).catch(
+      (e: unknown) => e,
+    );
+    expect((fetchMock.mock.calls[0]?.[0] as Request).url).toBe(`${DEFAULT_API_URL}/models/a%2Fb`);
+    expect(error).toMatchObject({ status: 404, code: "NOT_FOUND" });
   });
 });

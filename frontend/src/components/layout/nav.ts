@@ -50,17 +50,22 @@ export type NavGroupKey = "workspace" | "studio" | "tools" | "models" | "system"
 export interface PageInfo {
   /** Sayfanın geliştirileceği faz (docs/architecture/frontend.md §5). */
   phase: number;
-  /** Fazı belli bir spike'a bağlıysa. */
+  /** Sayfayı getirecek spike (planlandıysa); yer tutucu ekranda gösterilir. */
   spike?: string;
+  /** Etkin fazda tamamlanan sayfa. Önceki fazların sayfaları zaten hazırdır. */
+  ready?: true;
 }
 
-/** Geliştirilmekte olan faz. Fazı bundan büyük olan sayfalar yer tutucudur. */
-export const ACTIVE_PHASE = 1;
+/** Geliştirilmekte olan faz. */
+export const ACTIVE_PHASE = 2;
 
-/** Sayfa çalışıyor mu: fazı gelmiş ve bekleyen spike'ı yok. */
+/**
+ * Sayfa çalışıyor mu: önceki fazlardan biri ya da etkin fazda tamamlanmış.
+ * Etkin fazın sayfaları tek tek, spike'ları bitince hazır olur.
+ */
 export function isPageReady(key: PageKey): boolean {
-  const { phase, spike } = pages[key];
-  return phase <= ACTIVE_PHASE && !spike;
+  const { phase, ready } = pages[key];
+  return phase < ACTIVE_PHASE || (phase === ACTIVE_PHASE && ready === true);
 }
 
 /** Tüm sayfalar ve hangi fazda geliştirilecekleri — tek doğruluk kaynağı. */
@@ -78,12 +83,12 @@ export const pages: Record<PageKey, PageInfo> = {
   stt: { phase: 5 },
   enhance: { phase: 5 },
   analysis: { phase: 5 },
-  modelsExplore: { phase: 2 },
-  modelsInstalled: { phase: 2 },
-  modelsManager: { phase: 2 },
+  modelsExplore: { phase: 2, ready: true },
+  modelsInstalled: { phase: 2, spike: "02.07" },
+  modelsManager: { phase: 2, spike: "02.08" },
   benchmarks: { phase: 6 },
   hardware: { phase: 1 },
-  jobs: { phase: 2 },
+  jobs: { phase: 2, spike: "02.11" },
   api: { phase: 7 },
   settings: { phase: 2 },
 };

@@ -17,6 +17,16 @@ export type MemoryPressure = components["schemas"]["MemoryPressure"];
 export type EngineStatus = components["schemas"]["EngineStatus"];
 export type StreamEvent = components["schemas"]["StreamEvent"];
 export type ActivityEvent = components["schemas"]["ActivityEvent"];
+export type ModelTask = components["schemas"]["ModelTask"];
+export type LanguageSupport = components["schemas"]["LanguageSupport"];
+export type ComputeDevice = components["schemas"]["ComputeDevice"];
+export type DeviceStatus = components["schemas"]["DeviceStatus"];
+export type CommercialUse = components["schemas"]["CommercialUse"];
+export type ModelSummary = components["schemas"]["ModelSummary"];
+export type ModelDetail = components["schemas"]["ModelDetail"];
+export type ModelVersionSummary = components["schemas"]["ModelVersionSummary"];
+export type ModelVersionDetail = components["schemas"]["ModelVersionDetail"];
+export type ModelFilters = NonNullable<paths["/models"]["get"]["parameters"]["query"]>;
 
 /** Varsayılan API adresi; `NEXT_PUBLIC_BAZ_API_URL` ile değiştirilir (frontend/.env.local). */
 export const DEFAULT_API_URL = "http://127.0.0.1:8410/api/v1";
@@ -132,4 +142,28 @@ export function fetchSystemActivity(
   client: ApiClient = createApiClient(),
 ): Promise<ActivityEvent[]> {
   return unwrap(() => client.GET("/system/activity", { params: { query: { limit } } }));
+}
+
+/**
+ * Katalogdaki modeller, filtreli. Liste parametreleri sözleşmedeki gibi virgülle
+ * ayrılarak gönderilir (`device_status=verified,claimed`), tekrar eden parametre olarak değil.
+ */
+export function fetchModels(
+  filters: ModelFilters = {},
+  client: ApiClient = createApiClient(),
+): Promise<ModelSummary[]> {
+  return unwrap(() =>
+    client.GET("/models", {
+      params: { query: filters },
+      querySerializer: { array: { style: "form", explode: false } },
+    }),
+  );
+}
+
+/** Tek modelin ayrıntısı (kaldırılmış sürümler dahil). Olmayan model: ApiError 404. */
+export function fetchModel(
+  key: string,
+  client: ApiClient = createApiClient(),
+): Promise<ModelDetail> {
+  return unwrap(() => client.GET("/models/{key}", { params: { path: { key } } }));
 }

@@ -96,3 +96,16 @@ test("Donanım İzleme ölçümleri ve engine cihazlarını gösterir", async ({
   const gpu = card(page, "GPU");
   await expect(gpu.getByText(/Ölçülemiyor|%/).first()).toBeVisible();
 });
+
+test("Model Kaşifi gerçek katalogu ve ayrıntıyı gösterir", async ({ page }) => {
+  await page.goto("/models/explore?model=xtts-v2");
+  await expect(page.locator("[data-model]")).toHaveCount(2);
+  await expect(
+    page.locator('[data-model="xtts-v2"]').getByText(tr.models.commercial.not_allowed),
+  ).toBeVisible();
+  const panel = page.getByRole("complementary", { name: tr.shell.inspector });
+  await expect(panel.getByText(/^[0-9a-f]{40}$/)).toBeVisible();
+
+  await page.goto("/models/explore?device=mps");
+  await expect(page.getByText(tr.models.empty.deviceTitle)).toBeVisible();
+});

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import en from "@/i18n/messages/en.json";
 import tr from "@/i18n/messages/tr.json";
 
-import { findActiveItem, navItems, pages, isPageReady } from "./nav";
+import { ACTIVE_PHASE, findActiveItem, isPageReady, navItems, pages } from "./nav";
 
 describe("findActiveItem", () => {
   it.each([
@@ -57,10 +57,23 @@ describe("sayfa kaydı", () => {
 });
 
 describe("isPageReady", () => {
-  it("yalnızca fazı gelmiş ve bekleyen spike'ı olmayan sayfalar hazırdır", () => {
+  it("önceki fazların sayfaları hazırdır, sonraki fazlarınki değildir", () => {
     expect(isPageReady("overview")).toBe(true);
     expect(isPageReady("hardware")).toBe(true);
     expect(isPageReady("voices")).toBe(false);
+  });
+
+  it("etkin fazda yalnızca tamamlanmış işaretli sayfalar hazırdır", () => {
+    expect(ACTIVE_PHASE).toBe(2);
+    expect(isPageReady("modelsExplore")).toBe(true);
+    expect(isPageReady("modelsInstalled")).toBe(false);
+    expect(isPageReady("jobs")).toBe(false);
     expect(isPageReady("settings")).toBe(false);
+  });
+
+  it("sonraki bir fazın sayfası tamamlandı işaretlenemez", () => {
+    for (const [key, info] of Object.entries(pages)) {
+      if (info.ready) expect(info.phase, key).toBe(ACTIVE_PHASE);
+    }
   });
 });

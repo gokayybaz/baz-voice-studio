@@ -153,7 +153,7 @@
     },
     "modelsExplore": {
       "title": "Model Explorer",
-      "description": "Discover models with verified licences and Turkish support."
+      "description": "Models in the catalog: task, language support, license and device compatibility, with sources."
     },
     "modelsInstalled": {
       "title": "Installed Models",
@@ -267,6 +267,124 @@
       "label": "System status",
       "system": "System",
       "memory": "RAM {percent}%"
+    }
+  },
+  "models": {
+    "filters": {
+      "label": "Filters",
+      "search": "Search",
+      "searchPlaceholder": "Name, key or provider",
+      "task": "Task",
+      "language": "Language",
+      "officialOnly": "Official support only",
+      "device": "Device",
+      "includeUntested": "Include untested",
+      "commercialUse": "Commercial use",
+      "any": "All",
+      "clear": "Clear filters",
+      "count": "{count, plural, one {# model} other {# models}}",
+      "languageHint": "Available once a language is selected",
+      "deviceHint": "Available once a device is selected"
+    },
+    "task": {
+      "tts": "Text to speech",
+      "stt": "Speech recognition",
+      "voice_conversion": "Voice conversion",
+      "enhancement": "Audio enhancement",
+      "separation": "Source separation",
+      "vad": "Voice activity detection"
+    },
+    "commercial": {
+      "allowed": "Commercial use allowed",
+      "not_allowed": "Commercial use not allowed",
+      "unknown": "Commercial use unclear"
+    },
+    "commercialShort": {
+      "allowed": "Allowed",
+      "not_allowed": "Not allowed",
+      "unknown": "Unclear"
+    },
+    "support": {
+      "official": "Official",
+      "community": "Community",
+      "experimental": "Experimental",
+      "unverified": "Unverified"
+    },
+    "supportHelp": {
+      "official": "Listed on the author's model card",
+      "community": "Third-party fine-tune",
+      "experimental": "May work, not listed by the author",
+      "unverified": "Claimed, source not verified"
+    },
+    "deviceStatus": {
+      "verified": "Verified in BAZ",
+      "claimed": "Author claims support",
+      "untested": "Untested",
+      "unsupported": "Unsupported"
+    },
+    "deviceStatusHelp": {
+      "verified": "Tested on this device in BAZ",
+      "claimed": "The model author says it is supported; not tested in BAZ",
+      "untested": "No information for this device",
+      "unsupported": "Known not to work on this device"
+    },
+    "card": {
+      "turkish": "Turkish",
+      "turkishNone": "No Turkish",
+      "languages": "{count, plural, one {# language} other {# languages}}",
+      "untested": "Not tested in BAZ",
+      "verifiedOn": "Verified: {devices}",
+      "claimedOn": "Per author: {devices}",
+      "downloadSize": "Download",
+      "versions": "{count, plural, one {# version} other {# versions}}",
+      "remoteCode": "Runs remote code",
+      "license": "License",
+      "details": "Details",
+      "detailsFor": "{name} details"
+    },
+    "empty": {
+      "catalogTitle": "The catalog is empty",
+      "catalogNote": "There are no model definitions in registry/catalog, or the API did not sync the catalog at startup.",
+      "noMatchTitle": "No matching models",
+      "noMatchNote": "Loosen or clear the filters.",
+      "deviceTitle": "No verified models for this device",
+      "deviceNote": "No model has been tested on this device in BAZ yet, and no author claims support. Untested models are not listed as compatible.",
+      "showUntested": "Include untested"
+    },
+    "error": {
+      "title": "Could not load the catalog",
+      "detailTitle": "Could not load model details",
+      "notFound": "This model is not in the catalog. The address may be outdated."
+    },
+    "detail": {
+      "title": "Model details",
+      "select": "Select a model to see its details.",
+      "homepage": "Model page",
+      "license": "License",
+      "licenseText": "License text",
+      "source": "Source",
+      "checkedAt": "Checked on {date}",
+      "version": "Version {version}",
+      "removed": "Removed from catalog",
+      "runtime": "Runtime",
+      "repository": "Repository",
+      "revision": "Revision",
+      "parameters": "Parameters",
+      "downloadSize": "Download size",
+      "downloadSizeNote": "Sum of file sizes in the catalog",
+      "remoteCode": "Remote code",
+      "remoteCodeYes": "Runs Python code from the model repository",
+      "remoteCodeNo": "No",
+      "capabilities": "Capabilities",
+      "devices": "Devices",
+      "languages": "Languages",
+      "languagesSource": "Language list source",
+      "languagesSourceMissing": "The catalog has no source for the language list.",
+      "files": "Files",
+      "noChecksum": "No checksum",
+      "syncedAt": "Last synced with catalog: {date}",
+      "catalogFile": "Catalog file",
+      "external": "(opens in a new tab)"
     }
   }
 }

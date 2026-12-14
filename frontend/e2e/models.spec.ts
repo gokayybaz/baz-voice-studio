@@ -1,0 +1,95 @@
+import type { Page } from "@playwright/test";
+
+import tr from "../src/i18n/messages/tr.json" with { type: "json" };
+import { expect, expectNoA11yViolations, test } from "./fixtures";
+
+const card = (page: Page, key: string) => page.locator(`[data-model="${key}"]`);
+
+test.describe("Model Kaşifi", () => {
+  test("katalogu lisans, Türkçe desteği ve test durumuyla listeler", async ({ page }) => {
+    await page.goto("/models/explore");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(tr.pages.modelsExplore.title);
+    await expect(page.getByRole("status")).toHaveText("2 model");
+
+    const xtts = card(page, "xtts-v2");
+    await expect(xtts.getByText(tr.models.commercial.not_allowed)).toBeVisible();
+    await expect(xtts.getByText("Türkçe · Resmi")).toBeVisible();
+    await expect(xtts.getByText(tr.models.card.untested)).toBeVisible();
+    await expect(
+      card(page, "whisper-large-v3-turbo").getByText(tr.models.commercial.allowed),
+    ).toBeVisible();
+  });
+
+  test("filtreler adrese yazılır; cihaz filtresi test edilmemiş modeli uyumlu göstermez", async ({
+    page,
+  }) => {
+    await page.goto("/models/explore");
+    await page.getByLabel(tr.models.filters.task).selectOption("stt");
+    await expect(page).toHaveURL("/models/explore?task=stt");
+    await expect(page.locator("[data-model]")).toHaveCount(1);
+
+    await page.reload();
+    await expect(page.getByLabel(tr.models.filters.task)).toHaveValue("stt");
+    await page.getByRole("button", { name: tr.models.filters.clear }).first().click();
+    await expect(page.locator("[data-model]")).toHaveCount(2);
+
+    await page.getByLabel(tr.models.filters.device).selectOption("mps");
+    await expect(page.getByText(tr.models.empty.deviceTitle)).toBeVisible();
+    await page.getByRole("button", { name: tr.models.empty.showUntested }).click();
+    await expect(page.locator("[data-model]")).toHaveCount(2);
+    await expect(page).toHaveURL(/device_status=verified%2Cclaimed%2Cuntested/);
+  });
+
+  test("kart seçilince sağ panelde ayrıntı açılır; bağlantı paylaşılabilir", async ({ page }) => {
+    await page.goto("/models/explore");
+    await card(page, "xtts-v2").getByRole("button", { name: "XTTS-v2" }).click();
+    await expect(page).toHaveURL("/models/explore?model=xtts-v2");
+
+    const panel = page.getByRole("complementary", { name: tr.shell.inspector });
+    await expect(panel.getByRole("heading", { name: "XTTS-v2" })).toBeVisible();
+    await expect(panel.getByText("Coqui Public Model License 1.0.0")).toBeVisible();
+    await expect(panel.locator("[data-device=mps]")).toContainText(tr.models.deviceStatus.untested);
+
+    await page.goto("/models/explore?model=whisper-large-v3-turbo");
+    await expect(panel.getByRole("heading", { name: "Whisper large-v3-turbo" })).toBeVisible();
+  });
+
+  for (const theme of ["dark", "light"] as const) {
+    test(`erişilebilirlik: liste ve açık panel — ${theme} tema`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
+      await page.goto("/models/explore?model=xtts-v2&device=mps");
+      await expect(page.getByText(tr.models.empty.deviceTitle)).toBeVisible();
+      await expect(page.getByRole("heading", { name: "XTTS-v2" })).toBeVisible();
+      await expectNoA11yViolations(page);
+    });
+  }
+});
+
+test.describe("Model Kaşifi (mobil) @mobile", () => {
+  test("yatay taşma yok, ayrıntı çekmecede açılır, axe ihlali yok @mobile", async ({ page }) => {
+    await page.goto("/models/explore");
+    await expect(page.locator("[data-model]")).toHaveCount(2);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
+    await expectNoA11yViolations(page);
+
+    await card(page, "xtts-v2").getByRole("button", { name: "XTTS-v2" }).click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer.getByRole("heading", { name: "XTTS-v2" })).toBeVisible();
+    await expectNoA11yViolations(page);
+  });
+});
+
+test.describe("Model Kaşifi — API kapalı", () => {
+  test.use({ apiMode: "down" });
+
+  test("hata ve tekrar dene gösterir, model uydurmaz", async ({ page }) => {
+    await page.goto("/models/explore");
+    const alert = page.getByRole("alert").filter({ hasText: tr.models.error.title });
+    await expect(alert).toBeVisible({ timeout: 10_000 });
+    await expect(alert.getByRole("button", { name: "Tekrar dene" })).toBeVisible();
+    await expect(page.locator("[data-model]")).toHaveCount(0);
+  });
+});

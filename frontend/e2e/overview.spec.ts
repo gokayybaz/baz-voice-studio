@@ -20,8 +20,8 @@ test.describe("Genel Bakış", () => {
     await expect(activity.getByText(tr.overview.activity.codes.api.stopped)).toBeVisible();
 
     const actions = card(page, tr.overview.quickActions.title).getByRole("link");
-    await expect(actions).toHaveCount(1);
-    await actions.first().click();
+    await expect(actions).toHaveCount(2);
+    await actions.filter({ hasText: tr.pages.hardware.title }).click();
     await expect(page).toHaveURL("/system/hardware");
   });
 

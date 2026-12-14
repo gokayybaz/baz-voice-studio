@@ -26,9 +26,12 @@ test.describe("gezinme (masaüstü)", () => {
   });
 
   test("yer tutucu sayfa fazını açıkça belirtir", async ({ page }) => {
-    await page.goto("/models/explore");
-    await expect(page.getByTestId("phase-badge")).toHaveText("Geliştirme aşamasında · Phase 02");
-    await expect(page.getByText("Bu sayfa Phase 02 kapsamında geliştirilecek")).toBeVisible();
+    await page.goto("/benchmarks");
+    await expect(page.getByTestId("phase-badge")).toHaveText("Geliştirme aşamasında · Phase 06");
+    await expect(page.getByText("Bu sayfa Phase 06 kapsamında geliştirilecek")).toBeVisible();
+
+    await page.goto("/system/jobs");
+    await expect(page.getByText("Bu sayfa Spike 02.11 kapsamında geliştirilecek")).toBeVisible();
   });
 
   test("detay sayfası üst öğeyi aktif gösterir", async ({ page }) => {

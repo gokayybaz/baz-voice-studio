@@ -118,7 +118,7 @@ export const sampleActivity: ActivityEvent[] = [
 ];
 
 /** Sorgu istemcisi + ipucu + SSE sağlayıcısıyla render. */
-export function renderWithQuery(ui: ReactNode) {
+export function renderWithQuery(ui: ReactNode, { locale }: { locale?: "tr" | "en" } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const result = renderWithIntl(
     <QueryClientProvider client={client}>
@@ -126,6 +126,7 @@ export function renderWithQuery(ui: ReactNode) {
         <EventStreamProvider>{ui}</EventStreamProvider>
       </TooltipProvider>
     </QueryClientProvider>,
+    { locale },
   );
   return { ...result, client };
 }

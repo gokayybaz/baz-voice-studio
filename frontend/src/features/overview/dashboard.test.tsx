@@ -131,7 +131,10 @@ describe("OverviewDashboard", () => {
   it("hızlı işlemler yalnızca çalışan sayfalara gider", async () => {
     renderWithQuery(<OverviewDashboard />);
     const links = within(card("Hızlı işlemler")).getAllByRole("link");
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/system/hardware"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/models/explore",
+      "/system/hardware",
+    ]);
   });
 
   it("API kapalıysa eski değer göstermez", async () => {

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import type { components } from "../src/lib/api/schema.gen";
+import { catalogDetails, catalogSummaries } from "../src/test/models";
 
 /**
  * Uçtan uca testlerde backend çalışmaz: API yanıtları sözleşme tipleriyle
@@ -136,8 +137,29 @@ export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
           body: `retry: 600000\n\nid: e2e-1\nevent: system.resources\ndata: ${JSON.stringify(event)}\n\n`,
         });
       }
-      default:
+      case "/models": {
+        // Taklit yalnızca görev ve cihaz filtresini uygular; filtre mantığı API testlerinde.
+        const query = new URL(route.request().url()).searchParams;
+        const task = query.get("task");
+        const device = query.get("device") as keyof Schemas["ModelDevices"] | null;
+        const accepted = (query.get("device_status") ?? "verified,claimed").split(",");
+        return route.fulfill(
+          json(
+            catalogSummaries.filter(
+              (m) =>
+                (!task || m.task === task) &&
+                (!device || m.versions.some((v) => accepted.includes(v.devices[device]))),
+            ),
+          ),
+        );
+      }
+      default: {
+        const detail = path.startsWith("/models/")
+          ? catalogDetails.find((m) => `/models/${m.key}` === path)
+          : undefined;
+        if (detail) return route.fulfill(json(detail));
         return route.fulfill({ status: 404, headers: cors, body: "" });
+      }
     }
   });
 }

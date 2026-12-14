@@ -1,0 +1,207 @@
+import type { components } from "@/lib/api/schema.gen";
+
+/**
+ * Model kataloğu örnekleri: birim ve uçtan uca testler ortak kullanır.
+ * İlk ikisi repodaki katalogdan (registry/catalog) kısaltılmıştır; üçüncüsü
+ * kurgusaldır ve kartın diğer durumlarını (doğrulanmış cihaz, uzak kod,
+ * Türkçe yok, belirsiz lisans) sınamak için vardır.
+ */
+type Schemas = components["schemas"];
+export type ModelDevices = Schemas["ModelDevices"];
+
+const untested: ModelDevices = {
+  mps: "untested",
+  mlx: "untested",
+  cuda: "untested",
+  cpu: "untested",
+};
+
+export const whisperDetail: Schemas["ModelDetail"] = {
+  key: "whisper-large-v3-turbo",
+  name: "Whisper large-v3-turbo",
+  provider: "OpenAI",
+  task: "stt",
+  description: {
+    tr: "Whisper large-v3'ün budanmış ve ince ayarlı sürümü. Çok dilli konuşma tanıma.",
+    en: "A pruned and fine-tuned version of Whisper large-v3. Multilingual speech recognition.",
+  },
+  homepage: "https://huggingface.co/openai/whisper-large-v3-turbo",
+  license: {
+    id: "MIT",
+    name: "MIT License",
+    url: "https://opensource.org/license/mit",
+    commercial_use: "allowed",
+    source: {
+      url: "https://huggingface.co/openai/whisper-large-v3-turbo",
+      checked_at: "2026-12-14",
+    },
+  },
+  catalog_status: "active",
+  catalog_file: "whisper-large-v3-turbo.yaml",
+  synced_at: "2026-12-14T06:30:45Z",
+  versions: [
+    {
+      version: "v3-turbo",
+      catalog_status: "active",
+      source: {
+        type: "huggingface",
+        repository: "openai/whisper-large-v3-turbo",
+        revision: "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+      },
+      runtime: "transformers",
+      languages: [
+        { code: "en", support: "official" },
+        { code: "tr", support: "official" },
+        { code: "de", support: "official" },
+      ],
+      languages_source: {
+        url: "https://huggingface.co/openai/whisper-large-v3-turbo",
+        checked_at: "2026-12-14",
+      },
+      devices: untested,
+      capabilities: ["multilingual", "timestamps", "translation"],
+      files: [
+        { path: "config.json", size_bytes: 1256 },
+        {
+          path: "model.safetensors",
+          size_bytes: 1617824864,
+          sha256: "542566a422ae4f3fd23f1ba11add198fca01bbf82e66e6a2857b3f608b1eb9d1",
+        },
+      ],
+      download_size_bytes: 1622443339,
+      trust_remote_code: false,
+    },
+  ],
+};
+
+export const xttsDetail: Schemas["ModelDetail"] = {
+  key: "xtts-v2",
+  name: "XTTS-v2",
+  provider: "Coqui",
+  task: "tts",
+  description: {
+    tr: "Yaklaşık 6 saniyelik bir referans kayıtla ses klonlayabilen, 17 dilde konuşma üreten model.",
+    en: "Generates speech in 17 languages and clones a voice from a ~6-second reference clip.",
+  },
+  homepage: "https://huggingface.co/coqui/XTTS-v2",
+  license: {
+    id: "LicenseRef-CPML",
+    name: "Coqui Public Model License 1.0.0",
+    url: "https://coqui.ai/cpml",
+    commercial_use: "not_allowed",
+    source: {
+      url: "https://huggingface.co/coqui/XTTS-v2/blob/6c2b0d75eae4b7047358e3b6bd9325f857d43f77/LICENSE.txt",
+      checked_at: "2026-12-14",
+    },
+  },
+  catalog_status: "active",
+  catalog_file: "xtts-v2.yaml",
+  synced_at: "2026-12-14T06:30:45Z",
+  versions: [
+    {
+      version: "v2.0",
+      catalog_status: "active",
+      source: {
+        type: "huggingface",
+        repository: "coqui/XTTS-v2",
+        revision: "6c2b0d75eae4b7047358e3b6bd9325f857d43f77",
+      },
+      runtime: "coqui-tts",
+      languages: [
+        { code: "en", support: "official" },
+        { code: "tr", support: "official" },
+        { code: "zh-cn", support: "official" },
+      ],
+      languages_source: {
+        url: "https://huggingface.co/coqui/XTTS-v2/blob/6c2b0d75eae4b7047358e3b6bd9325f857d43f77/README.md",
+        checked_at: "2026-12-14",
+      },
+      devices: untested,
+      capabilities: ["voice_cloning", "multilingual", "cross_lingual"],
+      files: [
+        { path: "config.json", size_bytes: 4368 },
+        {
+          path: "model.pth",
+          size_bytes: 1867929118,
+          sha256: "c7ea20001c6a0a841c77e252d8409f6a74fb423e79b3206a0771ba5989776187",
+        },
+      ],
+      download_size_bytes: 2087000000,
+      trust_remote_code: false,
+    },
+  ],
+};
+
+/** Kurgusal: kaldırılmış eski sürüm, doğrulanmış cihaz, uzak kod, Türkçe yok. */
+export const fictionalDetail: Schemas["ModelDetail"] = {
+  key: "ornek-ayirici",
+  name: "Örnek Ayırıcı",
+  provider: "Örnek Lab",
+  task: "separation",
+  description: { tr: "Test için kurgusal model.", en: "Fictional model for tests." },
+  license: {
+    id: "LicenseRef-Ornek",
+    name: "Örnek Lisans",
+    url: "https://example.com/license",
+    commercial_use: "unknown",
+    source: { url: "https://example.com/license", checked_at: "2026-12-01" },
+  },
+  catalog_status: "active",
+  catalog_file: "ornek-ayirici.yaml",
+  synced_at: "2026-12-14T06:30:45Z",
+  versions: [
+    {
+      version: "v1",
+      catalog_status: "removed",
+      source: { type: "huggingface", repository: "ornek/ayirici", revision: "a".repeat(40) },
+      runtime: "torch",
+      languages: [],
+      devices: untested,
+      capabilities: [],
+      files: [{ path: "model.bin", size_bytes: 1000 }],
+      download_size_bytes: 1000,
+      trust_remote_code: false,
+    },
+    {
+      version: "v2",
+      catalog_status: "active",
+      source: { type: "huggingface", repository: "ornek/ayirici", revision: "b".repeat(40) },
+      runtime: "torch",
+      languages: [{ code: "en", support: "community" }],
+      devices: { mps: "verified", mlx: "unsupported", cuda: "claimed", cpu: "untested" },
+      capabilities: ["stems"],
+      files: [{ path: "model.bin", size_bytes: 350_000_000 }],
+      download_size_bytes: 350_000_000,
+      parameter_count: 120_000_000,
+      trust_remote_code: true,
+    },
+  ],
+};
+
+/** Ayrıntıdan liste özeti: yalnızca etkin sürümler, sözleşmedeki alanlar. */
+export function toSummary(detail: Schemas["ModelDetail"]): Schemas["ModelSummary"] {
+  return {
+    key: detail.key,
+    name: detail.name,
+    provider: detail.provider,
+    task: detail.task,
+    description: detail.description,
+    license: detail.license,
+    versions: detail.versions
+      .filter((v) => v.catalog_status === "active")
+      .map((v) => ({
+        version: v.version,
+        runtime: v.runtime,
+        languages: v.languages,
+        devices: v.devices,
+        capabilities: v.capabilities,
+        download_size_bytes: v.download_size_bytes,
+        trust_remote_code: v.trust_remote_code,
+        ...(v.parameter_count ? { parameter_count: v.parameter_count } : {}),
+      })),
+  };
+}
+
+/** Repodaki katalog (ada göre sıralı, API'nin döndürdüğü gibi). */
+export const catalogDetails = [whisperDetail, xttsDetail];
+export const catalogSummaries = catalogDetails.map(toSummary);

@@ -216,3 +216,15 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - **Arama metni joker değildir:** `q` içindeki `%` ve `_` karakterleri kaçışlanır.
   - **Kaldırılmış modeller** listede görünmez, ayrıntıda `catalog_status: removed` ile döner. Ayrıntı, kaldırılmış sürümleri de durumlarıyla listeler.
 - **Sonuç:** Explorer'da görünen her "uyumlu" ve "Türkçe" etiketi katalogdaki kaynaklı bir iddiaya dayanır.
+
+## ADR-026 — Model Kaşifi: filtreler adreste, kanıtsız uyumluluk yok
+
+- **Bağlam:** 02.02'deki API'nin arayüzü. Katalogdaki hiçbir model BAZ'da henüz test edilmedi; arayüz bunu gizlememeli.
+- **Karar:**
+  - **Adres çubuğu tek kaynak.** Filtreler ve seçili model (`?model=`) API parametreleriyle aynı adlarla adreste tutulur; bağlantı paylaşılabilir, yenilemede korunur. Güncelleme `history.replaceState` ile yapılır (Next.js yönlendiricisiyle eşgüdümlü). Elle bozulmuş bir adres API'den 400 almaz: geçersiz değer ve bağımlı parametresi eksik olan (`device_status` tek başına) değer atılır.
+  - **Sayfa önceden üretilir, filtre bölümü istemcide çizilir.** `useSearchParams` bir `Suspense` sınırı içinde; başlık ve açıklama statik HTML'de.
+  - **Kanıtsız uyumluluk yok.** Kartta doğrulanmış cihaz yoksa "BAZ'da test edilmedi" uyarısı görünür; yazarın beyanı "Yazara göre: …" diye ayrı gösterilir. Cihaz filtresi boş döndüğünde neden boş olduğu yazılır ve "Test edilmemişleri de göster" seçeneği sunulur; varsayılan değişmez.
+  - **Lisans önce gelir.** Ticari kullanım her kartta renk + simge + metinle; ayrıntıda lisans metni ve iddianın kaynağı, kontrol tarihiyle.
+  - **Dil seçenekleri katalogdan.** Filtresiz liste (aynı sorgu önbelleği) dil kodlarını verir; adlar `Intl.DisplayNames` ile arayüz dilinde.
+  - **Sayfa hazırlığı:** `ACTIVE_PHASE = 2`. Etkin fazın sayfaları `ready: true` işaretlenene kadar yer tutucudur; önceki fazların sayfaları hazırdır.
+- **Sonuç:** Kullanıcı bir modeli seçmeden önce lisansını, Türkçe desteğinin kaynağını ve cihazında test edilmediğini görüyor.

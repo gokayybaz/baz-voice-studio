@@ -130,6 +130,13 @@ Uygulama (Spike 01.09, `src/components/layout/`):
 - Kütüphane kartları sayı göstermez; ilgili fazı söyler. Hızlı işlemler `isPageReady` ile sayfa kaydından türetilir.
 - Göreli zamanlar ("2 dakika önce") 30 sn'de bir ilerler.
 
+### Model Kaşifi (Spike 02.03, ADR-026)
+
+- `src/features/models/`: adres ↔ filtre dönüşümü (`filters.ts`), kart özetleri (`summary.ts`: en güçlü Türkçe desteği, cihaz durumu), sorgular (`queries.ts`), rozetler, kart, ayrıntı paneli, sayfa bileşeni (`model-explorer.tsx`).
+- Filtreler ve seçili model adres çubuğunda; bölüm `Suspense` içinde istemcide çizilir.
+- Ayrıntı sağ panelde (`InspectorPanel`): masaüstünde sabit, dar ekranda çekmece.
+- Test verisi: `src/test/models.ts` (birim ve uçtan uca testler ortak kullanır; ilk iki model repodaki katalogdan).
+
 ### Dil ve adresler (ADR-021)
 
 - `tr` varsayılan ve öneksiz (`/models/explore`), `en` önekli (`/en/models/explore`).
@@ -162,4 +169,4 @@ Uygulama (Spike 01.09, `src/components/layout/`):
 
 Fazı gelmemiş sayfalar route olarak vardır ancak açıkça **"Geliştirme aşamasında — Phase NN"** boş durum ekranı gösterir; sahte veri veya işlevsiz buton içermez.
 
-Faz bilgisinin tek kaynağı `src/components/layout/nav.ts`'teki `pages` kaydıdır. Ayarlar sayfası, backend ayar uçları gerektirdiği ve Phase 01'de buna ayrılmış bir spike olmadığı için Phase 02'ye alındı (Spike 01.09). Dil ve tema bu sırada üst çubuktan değiştirilebiliyor.
+Faz bilgisinin tek kaynağı `src/components/layout/nav.ts`'teki `pages` kaydıdır. Etkin fazın sayfaları tamamlandıkça `ready: true` ile işaretlenir; planlanmış spike'ı olan yer tutucular spike numarasını gösterir. Ayarlar sayfası, backend ayar uçları gerektirdiği ve Phase 01'de buna ayrılmış bir spike olmadığı için Phase 02'ye alındı (Spike 01.09). Dil ve tema bu sırada üst çubuktan değiştirilebiliyor.

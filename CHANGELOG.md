@@ -6,6 +6,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Eklendi
 
+- **Spike 02.03 — Model Explorer UI:** `/models/explore` sayfası: arama, görev, dil (+ yalnızca resmi destek), cihaz (+ test edilmemişleri dahil et) ve ticari kullanım filtreleri; filtreler ve seçili model adres çubuğunda (paylaşılabilir). Model kartları ticari kullanım, Türkçe destek seviyesi, "BAZ'da test edilmedi" ve uzak kod uyarısını gösterir. Sağ panelde ayrıntı: lisans ve kaynağı, depo ve commit, cihaz durumları, diller, dosyalar ve sağlama toplamları, kaldırılmış sürümler. Cihaz filtresi boş döndüğünde neden boş olduğu açıklanır.
 - **Spike 02.02 — Model Explorer API:** `GET /api/v1/models` (görev, dil ve destek seviyesi, cihaz ve durum, ticari kullanım, metin araması; geçersiz filtrede alan alan 400), `GET /api/v1/models/{key}` (kaynak depo ve commit, dosyalar, iddia kaynakları, kaldırılmış sürümler). Cihaz filtresi yalnızca doğrulanmış veya yazarın iddia ettiği desteği "uyumlu" sayar.
 - **Spike 02.01 — Registry şeması + YAML katalog senkronu:** model kataloğu şeması (`contracts/registry.schema.json`), ilk katalog (Whisper large-v3-turbo, XTTS-v2; lisans ve diller kaynaklı, cihazlar `untested`), `models` ve `model_versions` tabloları, API açılışında tek işlemde ve kilitli senkron (geçersiz katalogda API başlamaz, kaldırılan model silinmez), `baz-server registry check|sync|status`, `BAZ_REGISTRY_DIR`, Genel Bakış'ta "Model kataloğu güncellendi" olayı.
 - **Spike 01.12 — Phase 01 Closure:** GitHub Actions CI (7 iş, action'lar SHA'ya sabit), gerçek yığın smoke testi (`make smoke`: PostgreSQL, Redis, API, engine, web + Playwright, taklit yok), tüm servisleri birlikte başlatan `make dev`, Phase 01 kapanış raporu.
@@ -24,6 +25,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) temellidir; s
 
 ### Değişti
 
+- Etkin faz Phase 02 oldu. Sayfa hazırlığı artık etkin fazda sayfa sayfa işaretleniyor (`ready`); Kurulu Modeller, Model Yöneticisi ve İş Kuyruğu yer tutucuları ilgili spike'ı gösteriyor. Genel Bakış'taki hızlı işlemlere Model Kaşifi eklendi.
 - Ayarlar sayfası Phase 01'den Phase 02'ye alındı (backend ayar uçları gerektiriyor).
 - `make test-all` artık uçtan uca testleri de çalıştırıyor.
 - Açık tema renkleri AA kontrastı için koyulaştırıldı (ADR-020).
