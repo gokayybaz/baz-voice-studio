@@ -26,7 +26,7 @@
 
 | Spike | Ad | Durum | Başlangıç | Tamamlanma | Commit | Testler | Sonraki |
 |-------|----|-------|-----------|------------|--------|---------|---------|
-| 02.01 | Registry şeması + YAML katalog senkronu | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | `0d3e0f7` + düzeltme (`git log --grep "Spike 02.01"`) | registry birim 23/23 ✔ · DB senkron 4/4 (yaşam döngüsü, atomiklik, eşzamanlılık) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` ✔ · canlı: geçersiz katalogda API başlamadı ✔ | 02.02 |
+| 02.01 | Registry şeması + YAML katalog senkronu | ✅ Tamamlandı | 2026-12-14 | 2026-12-14 | `0d3e0f7`, `fc0d5d2` (`git log --grep "Spike 02.01"`) | GitHub Actions 7/7 ✔ (2. çalıştırma; 1.'si smoke'ta ❌) · registry birim 23/23 ✔ · DB senkron 4/4 (yaşam döngüsü, atomiklik, eşzamanlılık) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` ✔ · canlı: geçersiz katalogda API başlamadı ✔ | 02.02 |
 
 ## Fazlar
 
@@ -42,7 +42,7 @@
 
 ## CI
 
-- GitHub Actions: `.github/workflows/ci.yml` (repo, web, e2e, api, engine, integration, smoke). Son durum: 7/7 yeşil ([çalıştırma 49200771278](https://github.com/gokayybaz/baz-voice-studio/actions/runs/49200771278)); ayrıntılar [spike-01.12 raporu](docs/reports/spike-01.12.md).
+- GitHub Actions: `.github/workflows/ci.yml` (repo, web, e2e, api, engine, integration, smoke). Son durum: 7/7 yeşil ([çalıştırma 49207191010](https://github.com/gokayybaz/baz-voice-studio/actions/runs/49207191010), Spike 02.01).
 
 ## Git
 

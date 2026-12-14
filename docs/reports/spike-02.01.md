@@ -78,6 +78,8 @@
 | Canlı DB | 1. senkron 2 ekledi, 2. senkron 2 değişmedi. `languages @> [{"code":"tr"}]` iki modeli buldu |
 | Canlı: geçersiz katalog | API başlamadı, port açılmadı. Hata 2 sorunu dosya ve alan yoluyla listeledi |
 | `make smoke` | ✔: "Model kataloğu veritabanında (2 model)" + Playwright 3/3 |
+| GitHub Actions, 1. çalıştırma ([49206591023](https://github.com/gokayybaz/baz-voice-studio/actions/runs/49206591023)) | ❌ 6/7, smoke (`.env` ayrıştırıcı hatası, aşağıda) |
+| GitHub Actions, 2. çalıştırma ([49207191010](https://github.com/gokayybaz/baz-voice-studio/actions/runs/49207191010)) | ✅ 7/7 |
 
 ## Sorunlar ve kararlar
 
