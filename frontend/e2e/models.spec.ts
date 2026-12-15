@@ -96,6 +96,46 @@ test.describe("Model Kaşifi", () => {
     await expect(panel.getByRole("button", { name: /^İndir \(/ })).toBeVisible();
   });
 
+  test("doğrulanmış indirme kurulur, Kurulu Modeller'de görünür ve onayla kaldırılır", async ({
+    page,
+  }) => {
+    await page.goto("/models/explore?model=whisper-large-v3-turbo");
+    const panel = page.getByRole("complementary", { name: tr.shell.inspector });
+    await expect(
+      panel.getByText(tr.models.download.status.completed, { exact: true }),
+    ).toBeVisible();
+    await panel.getByRole("button", { name: tr.models.install.start }).click();
+    await expect(panel.getByText(tr.models.install.status.pending, { exact: true })).toBeVisible();
+    await expect(
+      panel.getByRole("list", { name: tr.models.install.stepsLabel }).getByRole("listitem"),
+    ).toHaveCount(3);
+    await expectNoA11yViolations(page);
+
+    // API'de kurulum bitti: Kurulu Modeller sayfası ortam özetini gösterir.
+    await page.getByRole("link", { name: tr.pages.modelsInstalled.title }).first().click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      tr.pages.modelsInstalled.title,
+    );
+    const item = page.locator('[data-installation="installed"]');
+    await expect(item.getByText(tr.models.install.status.installed, { exact: true })).toBeVisible();
+    await expect(item.getByText("MPS: var · CUDA: yok")).toBeVisible();
+    await expectNoA11yViolations(page);
+
+    await item.getByRole("link", { name: tr.models.installed.open }).click();
+    await expect(panel.getByText(tr.models.install.help.installed)).toBeVisible();
+    await expect(panel.getByRole("list", { name: tr.models.install.smokeLabel })).toBeVisible();
+    // Kurulu sürümde indirme bloğu yok.
+    await expect(panel.getByRole("heading", { name: tr.models.download.title })).toHaveCount(0);
+
+    await panel.getByRole("button", { name: tr.models.install.remove }).click();
+    const dialog = page.getByRole("dialog", { name: tr.models.install.removeTitle });
+    await dialog.getByRole("button", { name: tr.models.install.removeConfirm }).click();
+    await expect(panel.getByRole("heading", { name: tr.models.install.title })).toHaveCount(0);
+
+    await page.goto("/models/installed");
+    await expect(page.getByText(tr.models.installed.empty)).toBeVisible();
+  });
+
   test("Hugging Face ile karşılaştırma sonucu panelde görünür", async ({ page }) => {
     await page.goto("/models/explore?model=xtts-v2");
     const panel = page.getByRole("complementary", { name: tr.shell.inspector });

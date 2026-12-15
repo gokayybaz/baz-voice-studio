@@ -3,7 +3,7 @@
 **Son güncelleme:** 2026-12-15
 **Aktif faz:** Phase 02 — Model Infrastructure
 **Aktif spike:** —
-**Sıradaki spike:** 02.07 — İzole runtime ortamı (uv venv) + Installation Manager
+**Sıradaki spike:** 02.08 — Runtime Manager + JSON-RPC runtime host
 
 ## Phase 01 — Foundation
 
@@ -31,14 +31,15 @@
 | 02.03 | Model Explorer UI | ✅ Tamamlandı | 2026-12-14 | 2026-12-15 | `08a792b` | web 395/395 ✔ (yeni: filtre 15, özet 8, kaşif 13, istemci 3) · Playwright 28/28 (yeni 6: liste, filtre/adres, panel, axe ×2 tema, mobil, API kapalı) ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make smoke` 5/5 ✔ · tarayıcı: gerçek API ✔ | 02.04 |
 | 02.04 | Hugging Face Hub metadata | ✅ Tamamlandı | 2026-12-15 | 2026-12-15 | `2fcd9bc` | Go: hfhub, karşılaştırma + DB yaşam döngüsü, sözleşme ✔ · web 434/434 ✔ · Playwright 29/29 ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 6/6 ✔ · canlı: `registry hub-check` gerçek Hub'da 2/2 verified ✔ · tarayıcı ✔ | 02.05 |
 | 02.05 | Download Manager | ✅ Tamamlandı | 2026-12-15 | 2026-12-15 | `b414c52` | Go: storage, indirici (Range, hata türleri), DB yaşam döngüsü (tamamlama/silme, duraklat-devam, iptal, hatalar, toparlama), sözleşme ✔ · web 477/477 ✔ · Playwright 30/30 ✔ · bozma testi 2/2 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 7/7 ✔ · canlı: Whisper 1,6 GB duraklat-devam ile indi, SHA-256 uyuştu; kapanış sonrası devam ✔ · tarayıcı ✔ | 02.06 |
-| 02.06 | Checksum doğrulama + lisans onayı | ✅ Tamamlandı | 2026-12-15 | 2026-12-15 | bu commit (`git log --grep "Spike 02.06"`) | Go: doğrulama (bozuk dosya → silinir → yalnızca o yeniden iner), katalog özeti farkı, doğrulamada duraklatma, yarıda kalan doğrulama, lisans (başlat/devam/geri alma/lisans değişimi/kaldırılmış model), uç sözleşmesi ✔ · web 508/508 ✔ · Playwright 30/30 ✔ · bozma testi 4/4 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 7/7 ✔ · canlı: Whisper yeniden doğrulandı, XTTS-v2 lisans onayıyla indi ve doğrulandı · tarayıcı ✔ | 02.07 |
+| 02.07 | İzole runtime ortamı (uv venv) + Installation Manager | ✅ Tamamlandı | 2026-12-15 | 2026-12-15 | bu commit (`git log --grep "Spike 02.07"`) | Go: kurulum yaşam döngüsü (tamamlama/taşıma/manifest, ön koşullar, uv ve duman testi hataları, yeniden deneme, kapanış ve canlılık, geri taşıma, toparlama), gerçek uv ile kurulum, uç sözleşmesi, runtime tanımları ✔ · web 564/564 ✔ · Playwright 31/31 ✔ · bozma testi 9/9 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 8/8 ✔ · canlı: Whisper arayüzden kuruldu (777 MB ortam, duman testi 587 tensör, MPS) · tarayıcı ✔ | 02.08 |
+| 02.06 | Checksum doğrulama + lisans onayı | ✅ Tamamlandı | 2026-12-15 | 2026-12-15 | `24dad1b` | Go: doğrulama (bozuk dosya → silinir → yalnızca o yeniden iner), katalog özeti farkı, doğrulamada duraklatma, yarıda kalan doğrulama, lisans (başlat/devam/geri alma/lisans değişimi/kaldırılmış model), uç sözleşmesi ✔ · web 508/508 ✔ · Playwright 30/30 ✔ · bozma testi 4/4 yakalandı ✔ · `make test` ✔ · `make test-integration` ✔ · `make smoke` 7/7 ✔ · canlı: Whisper yeniden doğrulandı, XTTS-v2 lisans onayıyla indi ve doğrulandı · tarayıcı ✔ | 02.07 |
 
 ## Fazlar
 
 | Faz | Ad | Durum |
 |-----|----|-------|
 | 01 | Foundation | ✅ Tamamlandı (12/12) — [rapor](docs/reports/phase-01.md) |
-| 02 | Model Infrastructure | 🔄 6/12 |
+| 02 | Model Infrastructure | 🔄 7/12 |
 | 03 | Voice Cloning | ⬜ |
 | 04 | TTS Studio | ⬜ |
 | 05 | Audio Tools | ⬜ |
@@ -47,7 +48,7 @@
 
 ## CI
 
-- GitHub Actions: `.github/workflows/ci.yml` (repo, web, e2e, api, engine, integration, smoke). Son durum: 7/7 yeşil ([çalıştırma 49423426085](https://github.com/gokayybaz/baz-voice-studio/actions/runs/49423426085), Spike 02.05).
+- GitHub Actions: `.github/workflows/ci.yml` (repo, web, e2e, api, engine, integration, smoke). Son durum: 7/7 yeşil ([çalıştırma 49427118202](https://github.com/gokayybaz/baz-voice-studio/actions/runs/49427118202), Spike 02.06).
 
 ## Git
 

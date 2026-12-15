@@ -217,6 +217,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models/{key}/versions/{version}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * İndirilen sürümü kurar
+         * @description Sürümün runtime'ı için `registry/runtimes/<runtime>/uv.lock`'tan izole bir Python ortamı
+         *     kurar, ortamda ağ kapalıyken duman testi çalıştırır (paketler, model yapılandırması,
+         *     ağırlık dosyaları, hızlandırıcılar) ve geçerse doğrulanmış indirmenin dosyalarını kurulum
+         *     dizinine taşır (ADR-030). Arka planda çalışır; ilerleme `model.installation.updated`
+         *     olaylarıyla izlenir. Kurulum bitince indirme kaydı silinir.
+         *     Doğrulanmış indirme yoksa 409 `DOWNLOAD_REQUIRED`; zaten bir kurulum varsa 409 `CONFLICT`.
+         */
+        post: operations["startModelInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kurulumlar
+         * @description En yeniden eskiye; kurulu, süren ve başarısız kurulumlar.
+         */
+        get: operations["listInstallations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/installations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InstallationID"];
+            };
+            cookie?: never;
+        };
+        /** Tek kurulum */
+        get: operations["getInstallation"];
+        put?: never;
+        post?: never;
+        /**
+         * Kurulumu kaldırır
+         * @description Python ortamı ve kurulu model dosyaları silinir. Kurulu ya da başarısız kurulum için;
+         *     süren kurulum kaldırılamaz (409). Başarısız kurulumun indirmesi yerinde kalır.
+         */
+        delete: operations["removeInstallation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/installations/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Başarısız kurulumu yeniden dener */
+        post: operations["retryInstallation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/downloads": {
         parameters: {
             query?: never;
@@ -359,6 +445,8 @@ export interface paths {
          *     - `system.resources`: yaklaşık 2 sn'de bir; `data` bir `Resources`.
          *     - `model.download.updated`: indirme durumu ya da ilerlemesi değişti (yaklaşık saniyede bir);
          *       `data` bir `ModelDownload`.
+         *     - `model.installation.updated`: kurulumun durumu ya da adımı değişti; `data` bir
+         *       `ModelInstallation`.
          *     - Olay veriyolundaki diğer olaylar (ör. `system.ping.completed`) olduğu gibi iletilir.
          *       Redis erişilemezse bu olaylar gelmez, kaynak ölçümleri gelmeye devam eder.
          *     - 15 sn'de bir `:` ile başlayan yorum satırı (bağlantıyı canlı tutar).
@@ -383,7 +471,8 @@ export interface components {
          * @description Makine tarafından okunabilir hata kodu. Bilinen kodlar: `VALIDATION_FAILED`,
          *     `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
          *     `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`, `LICENSE_NOT_ACCEPTED` (409: modelin
-         *     lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez). İstemciler bilinmeyen kodları
+         *     lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez), `DOWNLOAD_REQUIRED`
+         *     (409: kurulum için sürümün doğrulanmış bir indirmesi gerekir). İstemciler bilinmeyen kodları
          *     genel hata olarak ele almalıdır.
          * @example NOT_FOUND
          */
@@ -703,6 +792,8 @@ export interface components {
             hub?: components["schemas"]["HubCheck"];
             /** @description Sürümün güncel (iptal edilmemiş) indirmesi; yoksa alan yok */
             download?: components["schemas"]["ModelDownload"];
+            /** @description Sürümün kurulumu; yoksa alan yok */
+            installation?: components["schemas"]["ModelInstallation"];
         };
         ModelSummary: {
             key: string;
@@ -820,6 +911,75 @@ export interface components {
             data: components["schemas"]["ModelDownload"][];
             meta: components["schemas"]["Meta"];
         };
+        /**
+         * @description `pending`: kuyrukta · `installing`: kuruluyor (`phase`) · `installed`: ortam hazır, duman
+         *     testi geçti, dosyalar kurulum dizininde · `failed`: durdu, `error` nedenini söyler; yeniden
+         *     denenebilir ya da kaldırılabilir · `removing`: kaldırılıyor.
+         * @enum {string}
+         */
+        InstallationStatus: "pending" | "installing" | "installed" | "failed" | "removing";
+        /**
+         * @description `environment`: Python ortamı kuruluyor (uv sync) · `smoke`: duman testi · `finalize`: dosyalar taşınıyor
+         * @enum {string}
+         */
+        InstallationPhase: "environment" | "smoke" | "finalize";
+        InstalledPackage: {
+            name: string;
+            version: string;
+        };
+        SmokeCheck: {
+            /** @description `imports`, `config`, `weights`, `files` (runtime'a göre) */
+            name: string;
+            ok: boolean;
+            detail: string;
+        };
+        /** @description Ortamda, ağ kapalıyken çalışan duman testinin sonucu. Model belleğe yüklenmez. */
+        SmokeTest: {
+            ok: boolean;
+            python: string;
+            /** @description Runtime'ın ana paketleri ve sürümleri */
+            packages?: {
+                [key: string]: string;
+            };
+            /** @description Ortamdan görünen hızlandırıcılar (`mps`, `cuda`) */
+            devices?: {
+                [key: string]: boolean;
+            };
+            checks: components["schemas"]["SmokeCheck"][];
+        };
+        ModelInstallation: {
+            /** Format: uuid */
+            id: string;
+            model_key: string;
+            model_name: string;
+            version: string;
+            status: components["schemas"]["InstallationStatus"];
+            phase?: components["schemas"]["InstallationPhase"];
+            /** @description `registry/runtimes` altındaki ortam tanımı */
+            runtime: string;
+            source_revision: string;
+            python_version?: string;
+            /** @description Ortama kurulan bütün paketler */
+            packages?: components["schemas"]["InstalledPackage"][];
+            smoke_test?: components["schemas"]["SmokeTest"];
+            error?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            installed_at?: string;
+        };
+        ModelInstallationResponse: {
+            data: components["schemas"]["ModelInstallation"];
+            meta: components["schemas"]["Meta"];
+        };
+        ModelInstallationListResponse: {
+            data: components["schemas"]["ModelInstallation"][];
+            meta: components["schemas"]["Meta"];
+        };
         ResourcesResponse: {
             data: components["schemas"]["Resources"];
             meta: components["schemas"]["Meta"];
@@ -890,6 +1050,7 @@ export interface components {
     };
     parameters: {
         DownloadID: string;
+        InstallationID: string;
     };
     requestBodies: never;
     headers: {
@@ -1156,6 +1317,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelDownloadResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startModelInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kurulum kuyruğa alındı */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelInstallationResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listInstallations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kurulumlar */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelInstallationListResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InstallationID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kurulum */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelInstallationResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InstallationID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kaldırıldı */
+            204: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InstallationID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kuyruğa alınan kurulum */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelInstallationResponse"];
                 };
             };
             default: components["responses"]["Error"];

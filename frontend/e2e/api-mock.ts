@@ -114,12 +114,48 @@ export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
   // lisans kabulü → başlat → iniyor (%25) → duraklat/devam/iptal/sil.
   const downloads = new Map<string, Schemas["ModelDownload"]>();
   const acceptances = new Map<string, Schemas["LicenseAcceptance"]>();
+  // Kurulum: Whisper'ın doğrulanmış bir indirmesi hazır; kur → sırada (yanıt),
+  // API'de hemen kurulu olur (ortam ve duman testi gerçek API testlerinde).
+  const installations = new Map<string, Schemas["ModelInstallation"]>();
+  const whisper = catalogDetails.find((m) => m.key === "whisper-large-v3-turbo")!;
+  const whisperVersion = whisper.versions[0]!;
+  acceptances.set(whisper.key, {
+    license_id: whisper.license.id,
+    license_name: whisper.license.name,
+    license_url: whisper.license.url,
+    accepted_at: "2026-12-15T09:00:00Z",
+  });
+  downloads.set(`${whisper.key}/${whisperVersion.version}`, {
+    id: "01a276eb-0000-7000-8000-0000000000aa",
+    model_key: whisper.key,
+    model_name: whisper.name,
+    version: whisperVersion.version,
+    status: "completed",
+    source_revision: whisperVersion.source.revision,
+    files_total: whisperVersion.files.length,
+    files_hashed: whisperVersion.files.filter((f) => f.sha256).length,
+    bytes_total: whisperVersion.download_size_bytes,
+    bytes_done: whisperVersion.download_size_bytes,
+    bytes_to_verify: 1,
+    bytes_verified: 1,
+    created_at: "2026-12-15T09:00:00Z",
+    updated_at: "2026-12-15T09:05:00Z",
+    started_at: "2026-12-15T09:00:00Z",
+    finished_at: "2026-12-15T09:05:00Z",
+    verified_at: "2026-12-15T09:05:00Z",
+  });
   const withDownloads = (model: Schemas["ModelDetail"]): Schemas["ModelDetail"] => ({
     ...model,
     ...(acceptances.has(model.key) ? { license_acceptance: acceptances.get(model.key) } : {}),
     versions: model.versions.map((v) => {
-      const d = downloads.get(`${model.key}/${v.version}`);
-      return d && d.status !== "cancelled" ? { ...v, download: d } : v;
+      const slot = `${model.key}/${v.version}`;
+      const d = downloads.get(slot);
+      const i = installations.get(slot);
+      return {
+        ...v,
+        ...(d && d.status !== "cancelled" ? { download: d } : {}),
+        ...(i ? { installation: i } : {}),
+      };
     }),
   });
 
@@ -197,6 +233,65 @@ export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
       downloads.set(`${model.key}/${version.version}`, d);
       return route.fulfill({ ...json(d), status: 202 });
     }
+    const install = path.match(/^\/models\/([a-z0-9-]+)\/versions\/([a-z0-9._-]+)\/install$/);
+    if (install && method === "POST") {
+      const slot = `${install[1]}/${install[2]}`;
+      const d = downloads.get(slot);
+      if (!d?.verified_at) {
+        return route.fulfill({
+          status: 409,
+          headers: { ...cors, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            error: { code: "DOWNLOAD_REQUIRED", message: "İndirme gerekli.", request_id: "e2e" },
+          }),
+        });
+      }
+      const now = new Date().toISOString();
+      const base: Schemas["ModelInstallation"] = {
+        id: "01a27700-0000-7000-8000-0000000000e1",
+        model_key: d.model_key,
+        model_name: d.model_name,
+        version: d.version,
+        status: "pending",
+        runtime: "transformers",
+        source_revision: d.source_revision,
+        created_at: now,
+        updated_at: now,
+      };
+      downloads.delete(slot);
+      installations.set(slot, {
+        ...base,
+        status: "installed",
+        python_version: "3.12.13",
+        packages: [
+          { name: "torch", version: "2.15.0" },
+          { name: "transformers", version: "5.27.1" },
+        ],
+        smoke_test: {
+          ok: true,
+          python: "3.12.13",
+          packages: { torch: "2.15.0", transformers: "5.27.1" },
+          devices: { cuda: false, mps: true },
+          checks: [
+            { name: "imports", ok: true, detail: "torch 2.15.0" },
+            { name: "config", ok: true, detail: "model_type=whisper" },
+            { name: "weights", ok: true, detail: "587 tensör" },
+          ],
+        },
+        started_at: now,
+        installed_at: now,
+      });
+      return route.fulfill({ ...json(base), status: 202 });
+    }
+    const removeInstall = path.match(/^\/installations\/([0-9a-f-]+)$/);
+    if (removeInstall && method === "DELETE") {
+      const entry = [...installations.entries()].find(([, i]) => i.id === removeInstall[1]);
+      if (!entry) return route.fulfill({ status: 404, headers: cors, body: "" });
+      installations.delete(entry[0]);
+      return route.fulfill({ status: 204, headers: cors, body: "" });
+    }
+    if (path === "/installations") return route.fulfill(json([...installations.values()]));
+
     const action = path.match(/^\/downloads\/([0-9a-f-]+)(?:\/(pause|resume|cancel|verify))?$/);
     if (action) {
       const entry = [...downloads.entries()].find(([, d]) => d.id === action[1]);

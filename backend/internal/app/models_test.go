@@ -26,6 +26,7 @@ type fakeModels struct {
 	detailV  []dbgen.ModelVersion
 	hubs     []dbgen.ListHubChecksForModelRow
 	dls      []dbgen.ModelDownloadsView
+	installs []dbgen.ModelInstallationsView
 	accepted *dbgen.GetLicenseAcceptanceRow
 	removed  bool // AcceptLicense finds no active model
 	err      error
@@ -97,6 +98,10 @@ func (f *fakeModels) RevokeLicense(context.Context, string) (int64, error) {
 	}
 	f.accepted = nil
 	return n, nil
+}
+
+func (f *fakeModels) ListInstallationsForModel(context.Context, uuid.UUID) ([]dbgen.ModelInstallationsView, error) {
+	return f.installs, f.err
 }
 
 func (f *fakeModels) ListDownloadsForModel(context.Context, uuid.UUID) ([]dbgen.ModelDownloadsView, error) {

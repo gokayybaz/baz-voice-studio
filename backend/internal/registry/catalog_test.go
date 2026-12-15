@@ -325,3 +325,22 @@ func dupVersion(s string) string {
 	i := strings.Index(s, "  - version: v1")
 	return s + s[i:]
 }
+
+// TestEveryRuntimeHasDefinition: an installation needs registry/runtimes/<runtime>
+// with a lock file and a smoke test (ADR-030).
+func TestEveryRuntimeHasDefinition(t *testing.T) {
+	root := filepath.Join("..", "..", "..", "registry")
+	cat, err := Load(filepath.Join(root, "catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range cat.Entries {
+		for _, v := range e.Versions {
+			for _, f := range []string{"pyproject.toml", "uv.lock", "smoke.py", ".python-version"} {
+				if _, err := os.Stat(filepath.Join(root, "runtimes", v.Runtime, f)); err != nil {
+					t.Errorf("%s %s: runtime %q için %s yok", e.File, v.Version, v.Runtime, f)
+				}
+			}
+		}
+	}
+}

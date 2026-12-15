@@ -339,6 +339,54 @@ func (e HubIssueKind) Valid() bool {
 	}
 }
 
+// Defines values for InstallationPhase.
+const (
+	PhaseEnvironment InstallationPhase = "environment"
+	PhaseFinalize    InstallationPhase = "finalize"
+	PhaseSmoke       InstallationPhase = "smoke"
+)
+
+// Valid indicates whether the value is a known member of the InstallationPhase enum.
+func (e InstallationPhase) Valid() bool {
+	switch e {
+	case PhaseEnvironment:
+		return true
+	case PhaseFinalize:
+		return true
+	case PhaseSmoke:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstallationStatus.
+const (
+	InstallationFailed     InstallationStatus = "failed"
+	InstallationInstalled  InstallationStatus = "installed"
+	InstallationInstalling InstallationStatus = "installing"
+	InstallationPending    InstallationStatus = "pending"
+	InstallationRemoving   InstallationStatus = "removing"
+)
+
+// Valid indicates whether the value is a known member of the InstallationStatus enum.
+func (e InstallationStatus) Valid() bool {
+	switch e {
+	case InstallationFailed:
+		return true
+	case InstallationInstalled:
+		return true
+	case InstallationInstalling:
+		return true
+	case InstallationPending:
+		return true
+	case InstallationRemoving:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LanguageSupport.
 const (
 	Community    LanguageSupport = "community"
@@ -572,7 +620,8 @@ type ErrorBody struct {
 	// Code Makine tarafından okunabilir hata kodu. Bilinen kodlar: `VALIDATION_FAILED`,
 	// `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
 	// `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`, `LICENSE_NOT_ACCEPTED` (409: modelin
-	// lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez). İstemciler bilinmeyen kodları
+	// lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez), `DOWNLOAD_REQUIRED`
+	// (409: kurulum için sürümün doğrulanmış bir indirmesi gerekir). İstemciler bilinmeyen kodları
 	// genel hata olarak ele almalıdır.
 	//
 	//
@@ -590,7 +639,8 @@ type ErrorBody struct {
 // ErrorCode Makine tarafından okunabilir hata kodu. Bilinen kodlar: `VALIDATION_FAILED`,
 // `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
 // `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`, `LICENSE_NOT_ACCEPTED` (409: modelin
-// lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez). İstemciler bilinmeyen kodları
+// lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez), `DOWNLOAD_REQUIRED`
+// (409: kurulum için sürümün doğrulanmış bir indirmesi gerekir). İstemciler bilinmeyen kodları
 // genel hata olarak ele almalıdır.
 //
 // Examples: NOT_FOUND
@@ -687,6 +737,20 @@ type HubIssue struct {
 
 // HubIssueKind defines model for HubIssue.Kind.
 type HubIssueKind string
+
+// InstallationPhase `environment`: Python ortamı kuruluyor (uv sync) · `smoke`: duman testi · `finalize`: dosyalar taşınıyor
+type InstallationPhase string
+
+// InstallationStatus `pending`: kuyrukta · `installing`: kuruluyor (`phase`) · `installed`: ortam hazır, duman
+// testi geçti, dosyalar kurulum dizininde · `failed`: durdu, `error` nedenini söyler; yeniden
+// denenebilir ya da kaldırılabilir · `removing`: kaldırılıyor.
+type InstallationStatus string
+
+// InstalledPackage defines model for InstalledPackage.
+type InstalledPackage struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
 
 // LanguageSupport official: model yazarının kartında listeleniyor · community: üçüncü taraf ince ayarı ·
 // experimental: çalışabilir ama yazar listelemiyor · unverified: iddia var, kaynak doğrulanmadı
@@ -853,6 +917,50 @@ type ModelFile struct {
 	SizeBytes int64   `json:"size_bytes"`
 }
 
+// ModelInstallation defines model for ModelInstallation.
+type ModelInstallation struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Error       *string            `json:"error,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+	InstalledAt *time.Time         `json:"installed_at,omitempty"`
+	ModelKey    string             `json:"model_key"`
+	ModelName   string             `json:"model_name"`
+
+	// Packages Ortama kurulan bütün paketler
+	Packages *[]InstalledPackage `json:"packages,omitempty"`
+
+	// Phase `environment`: Python ortamı kuruluyor (uv sync) · `smoke`: duman testi · `finalize`: dosyalar taşınıyor
+	Phase         *InstallationPhase `json:"phase,omitempty"`
+	PythonVersion *string            `json:"python_version,omitempty"`
+
+	// Runtime `registry/runtimes` altındaki ortam tanımı
+	Runtime string `json:"runtime"`
+
+	// SmokeTest Ortamda, ağ kapalıyken çalışan duman testinin sonucu. Model belleğe yüklenmez.
+	SmokeTest      *SmokeTest `json:"smoke_test,omitempty"`
+	SourceRevision string     `json:"source_revision"`
+	StartedAt      *time.Time `json:"started_at,omitempty"`
+
+	// Status `pending`: kuyrukta · `installing`: kuruluyor (`phase`) · `installed`: ortam hazır, duman
+	// testi geçti, dosyalar kurulum dizininde · `failed`: durdu, `error` nedenini söyler; yeniden
+	// denenebilir ya da kaldırılabilir · `removing`: kaldırılıyor.
+	Status    InstallationStatus `json:"status"`
+	UpdatedAt time.Time          `json:"updated_at"`
+	Version   string             `json:"version"`
+}
+
+// ModelInstallationListResponse defines model for ModelInstallationListResponse.
+type ModelInstallationListResponse struct {
+	Data []ModelInstallation `json:"data"`
+	Meta Meta                `json:"meta"`
+}
+
+// ModelInstallationResponse defines model for ModelInstallationResponse.
+type ModelInstallationResponse struct {
+	Data ModelInstallation `json:"data"`
+	Meta Meta              `json:"meta"`
+}
+
 // ModelLanguage defines model for ModelLanguage.
 type ModelLanguage struct {
 	Code string `json:"code"`
@@ -909,8 +1017,11 @@ type ModelVersionDetail struct {
 	Files             []ModelFile    `json:"files"`
 
 	// Hub Son Hugging Face Hub kontrolü; hiç denenmediyse yok
-	Hub       *HubCheck       `json:"hub,omitempty"`
-	Languages []ModelLanguage `json:"languages"`
+	Hub *HubCheck `json:"hub,omitempty"`
+
+	// Installation Sürümün kurulumu; yoksa alan yok
+	Installation *ModelInstallation `json:"installation,omitempty"`
+	Languages    []ModelLanguage    `json:"languages"`
 
 	// LanguagesSource Dil listesinin kaynağı; elle eklenmiş modellerde bulunmayabilir
 	LanguagesSource *ClaimSource       `json:"languages_source,omitempty"`
@@ -964,6 +1075,28 @@ type ResourcesResponse struct {
 	Meta Meta      `json:"meta"`
 }
 
+// SmokeCheck defines model for SmokeCheck.
+type SmokeCheck struct {
+	Detail string `json:"detail"`
+
+	// Name `imports`, `config`, `weights`, `files` (runtime'a göre)
+	Name string `json:"name"`
+	Ok   bool   `json:"ok"`
+}
+
+// SmokeTest Ortamda, ağ kapalıyken çalışan duman testinin sonucu. Model belleğe yüklenmez.
+type SmokeTest struct {
+	Checks []SmokeCheck `json:"checks"`
+
+	// Devices Ortamdan görünen hızlandırıcılar (`mps`, `cuda`)
+	Devices *map[string]bool `json:"devices,omitempty"`
+	Ok      bool             `json:"ok"`
+
+	// Packages Runtime'ın ana paketleri ve sürümleri
+	Packages *map[string]string `json:"packages,omitempty"`
+	Python   string             `json:"python"`
+}
+
 // StreamEvent SSE `data` satırındaki zarf (olay veriyolu ile aynı biçim).
 type StreamEvent struct {
 	// Data Olaya özgü veri; `system.resources` için `Resources`.
@@ -991,6 +1124,9 @@ type UnavailableMetric struct {
 
 // DownloadID defines model for DownloadID.
 type DownloadID = openapi_types.UUID
+
+// InstallationID defines model for InstallationID.
+type InstallationID = openapi_types.UUID
 
 // Error defines model for Error.
 type Error = ErrorResponse

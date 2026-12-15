@@ -66,7 +66,8 @@ describe("isPageReady", () => {
   it("etkin fazda yalnızca tamamlanmış işaretli sayfalar hazırdır", () => {
     expect(ACTIVE_PHASE).toBe(2);
     expect(isPageReady("modelsExplore")).toBe(true);
-    expect(isPageReady("modelsInstalled")).toBe(false);
+    expect(isPageReady("modelsInstalled")).toBe(true);
+    expect(isPageReady("modelsManager")).toBe(false);
     expect(isPageReady("jobs")).toBe(false);
     expect(isPageReady("settings")).toBe(false);
   });

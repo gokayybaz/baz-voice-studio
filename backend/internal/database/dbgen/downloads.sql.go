@@ -105,11 +105,13 @@ func (q *Queries) CreateDownload(ctx context.Context, arg CreateDownloadParams) 
 
 const deleteDownload = `-- name: DeleteDownload :one
 DELETE FROM model_downloads
-WHERE id = $1 AND status IN ('completed', 'cancelled')
+WHERE model_downloads.id = $1 AND status IN ('completed', 'cancelled')
+  AND NOT EXISTS (SELECT 1 FROM model_installations i WHERE i.download_id = model_downloads.id)
 RETURNING storage_dir
 `
 
 // Tamamlanmış ya da iptal edilmiş indirmenin kaydı silinir (dosyaları çağıran siler).
+// Bir kurulumun kaynağı olan indirme silinemez.
 func (q *Queries) DeleteDownload(ctx context.Context, id uuid.UUID) (string, error) {
 	row := q.db.QueryRow(ctx, deleteDownload, id)
 	var storage_dir string
@@ -204,7 +206,8 @@ SELECT v.id, v.version, v.source_repository, v.source_revision, v.files, v.downl
        EXISTS (
            SELECT 1 FROM model_license_acceptances a
            WHERE a.model_id = m.id AND a.license_id = m.license_id
-       ) AS license_accepted
+       ) AS license_accepted,
+       EXISTS (SELECT 1 FROM model_installations i WHERE i.model_version_id = v.id) AS installed
 FROM model_versions v
 JOIN models m ON m.id = v.model_id
 WHERE m.model_key = $1 AND v.version = $2
@@ -224,6 +227,7 @@ type GetDownloadTargetRow struct {
 	Files             json.RawMessage `json:"files"`
 	DownloadSizeBytes int64           `json:"download_size_bytes"`
 	LicenseAccepted   bool            `json:"license_accepted"`
+	Installed         bool            `json:"installed"`
 }
 
 // İndirilecek sürüm: etkin bir modelin etkin sürümü; modelin güncel lisansı kabul edilmiş mi.
@@ -238,6 +242,7 @@ func (q *Queries) GetDownloadTarget(ctx context.Context, arg GetDownloadTargetPa
 		&i.Files,
 		&i.DownloadSizeBytes,
 		&i.LicenseAccepted,
+		&i.Installed,
 	)
 	return i, err
 }
@@ -516,7 +521,8 @@ const verifyDownloadAgain = `-- name: VerifyDownloadAgain :one
 UPDATE model_downloads
 SET status = 'pending', attempt = attempt + 1, error = NULL, finished_at = NULL,
     verified_at = NULL, bytes_verified = 0
-WHERE id = $1 AND status = 'completed'
+WHERE model_downloads.id = $1 AND status = 'completed'
+  AND NOT EXISTS (SELECT 1 FROM model_installations i WHERE i.download_id = model_downloads.id)
 RETURNING attempt
 `
 

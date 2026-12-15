@@ -3,8 +3,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 
-import { applyDownload } from "@/features/models/queries";
-import { eventsUrl, type ModelDownload, type Resources, type StreamEvent } from "@/lib/api/client";
+import { applyDownload, applyInstallation } from "@/features/models/queries";
+import {
+  eventsUrl,
+  type ModelDownload,
+  type ModelInstallation,
+  type Resources,
+  type StreamEvent,
+} from "@/lib/api/client";
 
 import { systemKeys } from "./queries";
 
@@ -46,6 +52,14 @@ export function EventStreamProvider({ children }: { children: ReactNode }) {
         applyDownload(queryClient, download.model_key, download.version, download);
       } catch {
         // Bozuk mesaj: bir sonraki ilerleme olayı bekler.
+      }
+    });
+    source.addEventListener("model.installation.updated", (message) => {
+      try {
+        const event = JSON.parse((message as MessageEvent<string>).data) as StreamEvent;
+        applyInstallation(queryClient, event.data as ModelInstallation);
+      } catch {
+        // Bozuk mesaj: bir sonraki adım olayı bekler.
       }
     });
     source.addEventListener("system.ping.completed", () => {

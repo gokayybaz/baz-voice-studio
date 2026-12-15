@@ -30,7 +30,7 @@ AI engine yalnızca şunlardan sorumludur: model yükleme/boşaltma, çıkarım 
 
 **Neden?** TTS modelleri birbiriyle çakışan bağımlılıklar ister (farklı `transformers`, `torch`, `numpy` sürümleri). Tek bir ortamda hepsini barındırmak kırılgandır. Her model:
 
-- `baz-data/models/environments/<model_id>/` altında kendi `uv` venv'ine sahip olur,
+- `baz-data/models/environments/<kurulum_id>/` altında kendi `uv` venv'ine sahip olur (kurulum başına; ortamı backend worker'ı `registry/runtimes/<runtime>/uv.lock`'tan kurar, engine hazır ortamdan süreç başlatır — 02.07, ADR-030),
 - ayrı bir **süreç** olarak çalışır → bir modelin çökmesi veya bellek sızıntısı diğerlerini etkilemez,
 - boşaltma (unload) gerçekten belleği iade eder (süreç sonlandırılır; PyTorch MPS önbelleği kesin olarak serbest kalır).
 

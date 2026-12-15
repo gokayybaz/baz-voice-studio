@@ -46,7 +46,7 @@ function useBytes() {
   return (n: number) => formatBytes(n, locale, { binary: false });
 }
 
-function MutationError({ error }: { error: Error | null }) {
+export function MutationError({ error }: { error: Error | null }) {
   const t = useTranslations("models.download");
   if (!error) return null;
   return (
@@ -57,7 +57,7 @@ function MutationError({ error }: { error: Error | null }) {
 }
 
 /** Geri alınamayan işlem (iptal, silme) için onay penceresi. */
-function ConfirmButton({
+export function ConfirmButton({
   label,
   title,
   description,

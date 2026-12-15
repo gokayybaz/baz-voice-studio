@@ -670,3 +670,18 @@ func TestPauseDuringVerification(t *testing.T) {
 		t.Fatalf("devam: %+v, %d yeni istek", got, len(e.hub.requests())-before)
 	}
 }
+
+func TestInstalledVersionCannotBeDownloadedAgain(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.seed("model-inst", "v1", map[string]int{"model.bin": 1000})
+	if _, err := e.pool.Exec(ctx, `
+		INSERT INTO model_installations (id, model_version_id, status, runtime, source_revision, files, model_dir, env_dir, installed_at)
+		SELECT gen_random_uuid(), v.id, 'installed', v.runtime, v.source_revision, v.files, 'models/installed/x', 'models/environments/x', now()
+		FROM model_versions v JOIN models m ON m.id = v.model_id WHERE m.model_key = 'model-inst'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Start(ctx, "model-inst", "v1"); !errors.Is(err, ErrAlreadyInstalled) {
+		t.Fatalf("kurulu sürümü indir: %v", err)
+	}
+}

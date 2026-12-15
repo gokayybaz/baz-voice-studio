@@ -481,6 +481,67 @@
       "verify": "Verify",
       "verifiedSummary": "SHA-256 of {hashed, plural, one {# file matches} other {# files match}} the catalog{small, plural, =0 {.} one {; # small file was checked by size.} other {; # small files were checked by size.}}"
     },
+    "install": {
+      "title": "Installation",
+      "explain": "The model is installed into its own isolated Python environment: packages come from a pinned lock file, a smoke test runs with the network off, and if it passes the downloaded files move to the installation directory. The first installation downloads packages and can take a few minutes.",
+      "start": "Install",
+      "retry": "Retry",
+      "remove": "Remove",
+      "removeTitle": "Remove the installation?",
+      "removeDescription": "The Python environment and installed model files are deleted. To install again you will need to download the model again.",
+      "removeFailedDescription": "The unfinished Python environment is deleted. The downloaded files stay; you can install again.",
+      "removeConfirm": "Remove",
+      "stepsLabel": "Installation steps",
+      "smokeLabel": "Smoke test",
+      "checkOk": "passed",
+      "checkFailed": "failed",
+      "runtime": "Runtime",
+      "python": "Python",
+      "packages": "Packages",
+      "packageCount": "({count} packages in total)",
+      "accelerators": "Accelerators",
+      "available": "available",
+      "absent": "none",
+      "status": {
+        "pending": "Queued",
+        "installing": "Installing",
+        "installed": "Installed",
+        "failed": "Failed",
+        "removing": "Removing"
+      },
+      "help": {
+        "pending": "The installation is queued, waiting for a running worker.",
+        "installing": "Installing. You can close the window; installation continues in the background.",
+        "installed": "The environment is ready and the smoke test passed. The engine can load the model.",
+        "failed": "The installation stopped. The downloaded files are still in place; fix the cause and retry.",
+        "removing": "Deleting the environment and files."
+      },
+      "phase": {
+        "environment": "Installing the Python environment",
+        "smoke": "Smoke test",
+        "finalize": "Placing the files"
+      },
+      "stepState": {
+        "done": "done",
+        "current": "in progress",
+        "todo": "waiting"
+      },
+      "check": {
+        "imports": "Importing packages",
+        "config": "Reading the model configuration",
+        "weights": "Reading weight files",
+        "files": "Required files present"
+      }
+    },
+    "installed": {
+      "empty": "No installed models yet",
+      "emptyDescription": "Download and verify a version in the Model Explorer, then install it.",
+      "explore": "Go to Model Explorer",
+      "errorTitle": "Could not load installations",
+      "open": "Details",
+      "listLabel": "Installations",
+      "location": "Location"
+    },
     "license": {
       "accepted": "Accepted · {date}",
       "notAccepted": "You need to accept this model's license to download it.",

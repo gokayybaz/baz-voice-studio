@@ -21,6 +21,7 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/contracts/apigen"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/database/dbgen"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/download"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/install"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/apierror"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/httpx"
 )
@@ -33,6 +34,7 @@ type Store interface {
 	ListModelVersions(ctx context.Context, modelID uuid.UUID) ([]dbgen.ModelVersion, error)
 	ListHubChecksForModel(ctx context.Context, modelID uuid.UUID) ([]dbgen.ListHubChecksForModelRow, error)
 	ListDownloadsForModel(ctx context.Context, modelID uuid.UUID) ([]dbgen.ModelDownloadsView, error)
+	ListInstallationsForModel(ctx context.Context, modelID uuid.UUID) ([]dbgen.ModelInstallationsView, error)
 	GetLicenseAcceptance(ctx context.Context, modelID uuid.UUID) (dbgen.GetLicenseAcceptanceRow, error)
 	AcceptLicense(ctx context.Context, modelKey string) (dbgen.AcceptLicenseRow, error)
 	RevokeLicense(ctx context.Context, modelKey string) (int64, error)
@@ -59,6 +61,7 @@ type Handler struct {
 	hub   HubChecker
 	// startDownload serves POST /{key}/versions/{version}/download (downloads module).
 	startDownload http.HandlerFunc
+	startInstall  http.HandlerFunc
 	logger        *slog.Logger
 }
 
@@ -70,6 +73,12 @@ func NewHandler(store Store, logger *slog.Logger) *Handler {
 // WithHubChecker enables POST /{key}/hub-check. Without it the route is not mounted.
 func (h *Handler) WithHubChecker(hub HubChecker) *Handler {
 	h.hub = hub
+	return h
+}
+
+// WithInstallStart mounts POST /{key}/versions/{version}/install.
+func (h *Handler) WithInstallStart(start http.HandlerFunc) *Handler {
+	h.startInstall = start
 	return h
 }
 
@@ -90,6 +99,9 @@ func (h *Handler) Routes(r chi.Router) {
 	}
 	if h.startDownload != nil {
 		r.Post("/{key}/versions/{version}/download", h.startDownload)
+	}
+	if h.startInstall != nil {
+		r.Post("/{key}/versions/{version}/install", h.startInstall)
 	}
 }
 
@@ -383,10 +395,26 @@ func (h *Handler) writeDetail(w http.ResponseWriter, r *http.Request, m dbgen.Mo
 		return
 	}
 
+	irows, err := h.store.ListInstallationsForModel(r.Context(), m.ID)
+	if err != nil {
+		h.unavailable(w, r, err)
+		return
+	}
+
 	detail, err := toDetail(m, vrows, hrows, drows)
 	if err != nil {
 		httpx.WriteError(w, r, h.logger, apierror.Internal(fmt.Errorf("%s: %w", m.ModelKey, err)))
 		return
+	}
+	installs := make(map[uuid.UUID]dbgen.ModelInstallationsView, len(irows))
+	for _, ir := range irows {
+		installs[ir.ModelVersionID] = ir
+	}
+	for i := range detail.Versions {
+		if ir, ok := installs[vrowsID(vrows, detail.Versions[i].Version)]; ok {
+			api := install.ToAPI(ir)
+			detail.Versions[i].Installation = &api
+		}
 	}
 	switch a, err := h.store.GetLicenseAcceptance(r.Context(), m.ID); {
 	case err == nil:
@@ -557,4 +585,14 @@ func licenseMatches(catalog, hub string) *bool {
 		}
 	}
 	return &match
+}
+
+// vrowsID finds a version's id by name.
+func vrowsID(vrows []dbgen.ModelVersion, version string) uuid.UUID {
+	for _, v := range vrows {
+		if v.Version == version {
+			return v.ID
+		}
+	}
+	return uuid.Nil
 }

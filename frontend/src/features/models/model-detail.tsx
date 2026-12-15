@@ -16,6 +16,7 @@ import { DownloadSection, LicenseAcceptanceStatus } from "./download-section";
 import { ExternalLink } from "./external-link";
 import { DEVICES } from "./filters";
 import { HubCheckButton, HubSection } from "./hub-section";
+import { InstallSection, showInstall } from "./install-section";
 import { useModel } from "./queries";
 import { languageName } from "./summary";
 
@@ -103,9 +104,15 @@ function VersionSection({ model, version }: { model: ModelDetail; version: Model
         </Fact>
       </dl>
 
-      {version.catalog_status === "active" || version.download ? (
+      {!version.installation && (version.catalog_status === "active" || version.download) ? (
         <Block title={t("download.title")}>
           <DownloadSection model={model} version={version} />
+        </Block>
+      ) : null}
+
+      {showInstall(version) ? (
+        <Block title={t("install.title")}>
+          <InstallSection model={model} version={version} />
         </Block>
       ) : null}
 

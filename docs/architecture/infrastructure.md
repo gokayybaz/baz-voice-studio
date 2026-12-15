@@ -69,10 +69,10 @@ Konum `BAZ_DATA_DIR` ile değiştirilebilir. Geliştirmede varsayılan `./baz-da
 ```
 baz-data/
 ├── models/
-│   ├── installed/<model_id>/<version>/   # Doğrulanmış ağırlıklar
+│   ├── installed/<installation_id>/      # Kurulu model dosyaları + manifest.json (02.07)
 │   ├── cache/                            # HF cache (HF_HOME buraya yönlenir)
 │   ├── downloads/<download_id>/          # İndirilen dosyalar; inmekte olan <dosya>.part (02.05)
-│   └── environments/<model_id>/          # Model başına uv sanal ortamı
+│   └── environments/<installation_id>/   # Kurulum başına uv sanal ortamı (02.07, ADR-030)
 ├── voices/
 │   ├── references/<voice_id>/            # Orijinal referans kayıtlar
 │   ├── processed/<voice_id>/             # Normalize edilmiş referanslar
@@ -81,7 +81,7 @@ baz-data/
 ├── audio/
 │   ├── generated/  uploads/  processed/  exports/
 ├── benchmarks/<benchmark_id>/
-├── logs/
+├── logs/                             # install-<id>.log: uv ve duman testi çıktısı (02.07)
 └── temp/
 ```
 

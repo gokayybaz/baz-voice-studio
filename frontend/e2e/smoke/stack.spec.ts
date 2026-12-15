@@ -149,6 +149,11 @@ test("lisans kabul edilmeden indirilmez; kabulden sonra başlar, duraklatılır,
   // Aynı sürüm için ikinci indirme reddedilir.
   expect((await request.post(`${API}/models/xtts-v2/versions/v2.0/download`)).status()).toBe(409);
 
+  // Doğrulanmamış (süren) indirme kurulamaz.
+  const notReady = await request.post(`${API}/models/xtts-v2/versions/v2.0/install`);
+  expect(notReady.status()).toBe(409);
+  expect((await notReady.json()).error.code).toBe("DOWNLOAD_REQUIRED");
+
   const paused = await request.post(`${API}/downloads/${id}/pause`);
   // Hub'a ulaşılamadıysa indirme bu arada başarısız olmuş olabilir: duraklatılamaz (409).
   expect([200, 409]).toContain(paused.status());
@@ -172,4 +177,19 @@ test("lisans kabul edilmeden indirilmez; kabulden sonra başlar, duraklatılır,
   expect((await request.delete(`${API}/models/xtts-v2/license-acceptance`)).status()).toBe(204);
   const revoked = (await (await request.get(`${API}/models/xtts-v2`)).json()).data;
   expect(revoked.license_acceptance).toBeUndefined();
+});
+
+test("kurulumlar listelenir; olmayan kurulum 404, geçersiz sürüm kurulamaz", async ({
+  request,
+}) => {
+  const list = await request.get(`${API}/installations`);
+  expect(list.status()).toBe(200);
+  const items = (await list.json()).data as { status: string; runtime: string }[];
+  expect(Array.isArray(items)).toBe(true);
+  for (const i of items) expect(["transformers", "coqui-tts"]).toContain(i.runtime);
+  expect(
+    (await request.get(`${API}/installations/01a27700-0000-7000-8000-000000000000`)).status(),
+  ).toBe(404);
+  const missing = await request.post(`${API}/models/xtts-v2/versions/v9.9/install`);
+  expect(missing.status()).toBe(404);
 });

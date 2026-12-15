@@ -123,6 +123,7 @@ func TestDownloadRouteErrors(t *testing.T) {
 		"geçersiz durum":    {download.ErrInvalidState, http.StatusConflict},
 		"kuyruk yok":        {download.ErrQueueUnavailable, http.StatusServiceUnavailable},
 		"lisans kabul yok":  {download.ErrLicenseNotAccepted, http.StatusConflict},
+		"zaten kurulu":      {download.ErrAlreadyInstalled, http.StatusConflict},
 		"veritabanı hatası": {errors.New("gizli ayrıntı"), http.StatusServiceUnavailable},
 	}
 	for name, tc := range cases {

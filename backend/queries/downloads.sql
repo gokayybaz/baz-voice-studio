@@ -4,7 +4,8 @@ SELECT v.id, v.version, v.source_repository, v.source_revision, v.files, v.downl
        EXISTS (
            SELECT 1 FROM model_license_acceptances a
            WHERE a.model_id = m.id AND a.license_id = m.license_id
-       ) AS license_accepted
+       ) AS license_accepted,
+       EXISTS (SELECT 1 FROM model_installations i WHERE i.model_version_id = v.id) AS installed
 FROM model_versions v
 JOIN models m ON m.id = v.model_id
 WHERE m.model_key = sqlc.arg(model_key) AND v.version = sqlc.arg(version)
@@ -102,7 +103,8 @@ RETURNING attempt;
 UPDATE model_downloads
 SET status = 'pending', attempt = attempt + 1, error = NULL, finished_at = NULL,
     verified_at = NULL, bytes_verified = 0
-WHERE id = sqlc.arg(id) AND status = 'completed'
+WHERE model_downloads.id = sqlc.arg(id) AND status = 'completed'
+  AND NOT EXISTS (SELECT 1 FROM model_installations i WHERE i.download_id = model_downloads.id)
 RETURNING attempt;
 
 -- name: DownloadLicenseAccepted :one
@@ -124,8 +126,10 @@ RETURNING storage_dir;
 
 -- name: DeleteDownload :one
 -- Tamamlanmış ya da iptal edilmiş indirmenin kaydı silinir (dosyaları çağıran siler).
+-- Bir kurulumun kaynağı olan indirme silinemez.
 DELETE FROM model_downloads
-WHERE id = sqlc.arg(id) AND status IN ('completed', 'cancelled')
+WHERE model_downloads.id = sqlc.arg(id) AND status IN ('completed', 'cancelled')
+  AND NOT EXISTS (SELECT 1 FROM model_installations i WHERE i.download_id = model_downloads.id)
 RETURNING storage_dir;
 
 -- name: PauseOrphanedDownloads :many

@@ -286,3 +286,49 @@ export function withLicenseAccepted(detail: Schemas["ModelDetail"]): Schemas["Mo
     },
   };
 }
+
+/** Whisper sürümünün kurulumu; durumuna göre alanlar dolu gelir. */
+export function installationOf(
+  status: Schemas["InstallationStatus"],
+  overrides: Partial<Schemas["ModelInstallation"]> = {},
+): Schemas["ModelInstallation"] {
+  const done = status === "installed" || status === "failed";
+  return {
+    id: "01a27700-0000-7000-8000-0000000000e1",
+    model_key: "whisper-large-v3-turbo",
+    model_name: "Whisper large-v3-turbo",
+    version: "v3-turbo",
+    status,
+    runtime: "transformers",
+    source_revision: "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+    ...(status === "installing" ? { phase: "smoke" as const } : {}),
+    ...(done
+      ? {
+          python_version: "3.12.13",
+          packages: [
+            { name: "torch", version: "2.15.0" },
+            { name: "transformers", version: "5.27.1" },
+            { name: "numpy", version: "2.4.0" },
+          ],
+          smoke_test: {
+            ok: status === "installed",
+            python: "3.12.13",
+            packages: { torch: "2.15.0", transformers: "5.27.1" },
+            devices: { cuda: false, mps: true },
+            checks: [
+              { name: "imports", ok: true, detail: "torch 2.15.0" },
+              status === "installed"
+                ? { name: "config", ok: true, detail: "model_type=whisper" }
+                : { name: "config", ok: false, detail: "OSError: config.json okunamadı" },
+            ],
+          },
+        }
+      : {}),
+    ...(status === "failed" ? { error: "duman testi geçmedi: config: OSError" } : {}),
+    ...(status === "installed" ? { installed_at: "2026-12-15T10:10:00Z" } : {}),
+    created_at: "2026-12-15T10:06:00Z",
+    updated_at: "2026-12-15T10:06:00Z",
+    started_at: "2026-12-15T10:06:01Z",
+    ...overrides,
+  };
+}

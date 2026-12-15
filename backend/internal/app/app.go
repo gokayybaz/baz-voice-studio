@@ -16,6 +16,7 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/config"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/middleware"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/downloads"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/installations"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/models"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/pkg/apierror"
@@ -55,6 +56,9 @@ type Deps struct {
 	// Downloads manages model downloads (*download.Service). Without it the
 	// /downloads routes are not mounted.
 	Downloads downloads.Service
+	// Installations manages model installations (*install.Service). Without
+	// it the /installations routes are not mounted.
+	Installations installations.Service
 }
 
 // PingFunc adapts a function to Pinger.
@@ -133,10 +137,18 @@ func (a *App) router(health *system.Service) http.Handler {
 			dl = downloads.NewHandler(a.deps.Downloads, a.logger)
 			r.Route("/downloads", dl.Routes)
 		}
+		var ih *installations.Handler
+		if a.deps.Installations != nil {
+			ih = installations.NewHandler(a.deps.Installations, a.logger)
+			r.Route("/installations", ih.Routes)
+		}
 		if a.deps.Models != nil {
 			mh := models.NewHandler(a.deps.Models, a.logger).WithHubChecker(a.deps.ModelHub)
 			if dl != nil {
 				mh = mh.WithDownloadStart(dl.Start)
+			}
+			if ih != nil {
+				mh = mh.WithInstallStart(ih.Start)
 			}
 			r.Route("/models", mh.Routes)
 		}

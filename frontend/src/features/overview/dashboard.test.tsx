@@ -133,6 +133,7 @@ describe("OverviewDashboard", () => {
     const links = within(card("Hızlı işlemler")).getAllByRole("link");
     expect(links.map((l) => l.getAttribute("href"))).toEqual([
       "/models/explore",
+      "/models/installed",
       "/system/hardware",
     ]);
   });

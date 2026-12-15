@@ -39,6 +39,9 @@ type Config struct {
 type StorageConfig struct {
 	// DataDir is the data root. Empty: <repository>/baz-data in development.
 	DataDir string `env:"BAZ_DATA_DIR"`
+	// UVPath is the uv executable that builds model environments (ADR-030).
+	// Empty: looked up in PATH and ~/.local/bin.
+	UVPath string `env:"BAZ_UV_PATH"`
 }
 
 // RegistryConfig locates the curated model catalog (ADR-008).

@@ -82,6 +82,56 @@ type ModelDownloadsView struct {
 	ModelID          uuid.UUID          `json:"model_id"`
 }
 
+type ModelInstallation struct {
+	ID               uuid.UUID          `json:"id"`
+	ModelVersionID   uuid.UUID          `json:"model_version_id"`
+	Status           string             `json:"status"`
+	Attempt          int32              `json:"attempt"`
+	Phase            *string            `json:"phase"`
+	Runtime          string             `json:"runtime"`
+	DownloadID       *uuid.UUID         `json:"download_id"`
+	SourceRevision   string             `json:"source_revision"`
+	Files            json.RawMessage    `json:"files"`
+	ModelDir         string             `json:"model_dir"`
+	EnvDir           string             `json:"env_dir"`
+	PythonVersion    *string            `json:"python_version"`
+	Packages         []byte             `json:"packages"`
+	SmokeTest        []byte             `json:"smoke_test"`
+	Error            *string            `json:"error"`
+	MeasuredMemoryMb *int32             `json:"measured_memory_mb"`
+	CreatedAt        time.Time          `json:"created_at"`
+	UpdatedAt        time.Time          `json:"updated_at"`
+	StartedAt        pgtype.Timestamptz `json:"started_at"`
+	InstalledAt      pgtype.Timestamptz `json:"installed_at"`
+}
+
+type ModelInstallationsView struct {
+	ID               uuid.UUID          `json:"id"`
+	ModelVersionID   uuid.UUID          `json:"model_version_id"`
+	Status           string             `json:"status"`
+	Attempt          int32              `json:"attempt"`
+	Phase            *string            `json:"phase"`
+	Runtime          string             `json:"runtime"`
+	DownloadID       *uuid.UUID         `json:"download_id"`
+	SourceRevision   string             `json:"source_revision"`
+	Files            json.RawMessage    `json:"files"`
+	ModelDir         string             `json:"model_dir"`
+	EnvDir           string             `json:"env_dir"`
+	PythonVersion    *string            `json:"python_version"`
+	Packages         []byte             `json:"packages"`
+	SmokeTest        []byte             `json:"smoke_test"`
+	Error            *string            `json:"error"`
+	MeasuredMemoryMb *int32             `json:"measured_memory_mb"`
+	CreatedAt        time.Time          `json:"created_at"`
+	UpdatedAt        time.Time          `json:"updated_at"`
+	StartedAt        pgtype.Timestamptz `json:"started_at"`
+	InstalledAt      pgtype.Timestamptz `json:"installed_at"`
+	ModelKey         string             `json:"model_key"`
+	ModelName        string             `json:"model_name"`
+	Version          string             `json:"version"`
+	ModelID          uuid.UUID          `json:"model_id"`
+}
+
 type ModelLicenseAcceptance struct {
 	ID          uuid.UUID `json:"id"`
 	ModelID     uuid.UUID `json:"model_id"`

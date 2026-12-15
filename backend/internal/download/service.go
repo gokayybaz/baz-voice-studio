@@ -26,6 +26,8 @@ var (
 	// ErrLicenseNotAccepted: the model's current license must be accepted
 	// before a download starts or continues (ADR-029).
 	ErrLicenseNotAccepted = errors.New("modelin lisansı kabul edilmedi")
+	// ErrAlreadyInstalled: the version is installed; its files are in place.
+	ErrAlreadyInstalled = errors.New("bu sürüm zaten kurulu")
 )
 
 // Enqueuer schedules a download attempt on the task queue.
@@ -90,6 +92,9 @@ func (s *Service) Start(ctx context.Context, modelKey, version string) (dbgen.Mo
 	}
 	if err != nil {
 		return dbgen.ModelDownloadsView{}, err
+	}
+	if t.Installed {
+		return dbgen.ModelDownloadsView{}, ErrAlreadyInstalled
 	}
 	if !t.LicenseAccepted {
 		return dbgen.ModelDownloadsView{}, ErrLicenseNotAccepted

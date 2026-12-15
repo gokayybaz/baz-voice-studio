@@ -25,7 +25,9 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"text/tabwriter"
 	"time"
@@ -43,6 +45,7 @@ import (
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/engine"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/events"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/hfhub"
+	"github.com/gokayybaz/baz-voice-studio/backend/internal/install"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/logging"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/models"
 	"github.com/gokayybaz/baz-voice-studio/backend/internal/modules/system"
@@ -145,13 +148,24 @@ func startWorker(ctx context.Context, cfg config.Config, rdb *redis.Client, pool
 		Logger:    logger.With(slog.String("component", "download")),
 	})
 	runner.Register(w.Mux())
+	installer := install.NewRunner(q, root, install.Options{
+		UV:          findUV(cfg, logger),
+		RuntimesDir: runtimesDir(cfg),
+		Notify:      installationNotifier(q, bus, logger),
+		Logger:      logger.With(slog.String("component", "install")),
+	})
+	installer.Register(w.Mux())
 
 	if err := w.Start(); err != nil {
 		return nil, err
 	}
 	// After Start: requeued tasks must find a running worker.
-	if err := download.Recover(ctx, q, download.QueueEnqueuer{Client: queue.NewClient(rdb)}, logger); err != nil {
+	qc := queue.NewClient(rdb)
+	if err := download.Recover(ctx, q, download.QueueEnqueuer{Client: qc}, logger); err != nil {
 		logger.WarnContext(ctx, "indirmeler toparlanamadı", slog.Any("error", err))
+	}
+	if err := install.Recover(ctx, q, root, install.QueueEnqueuer{Client: qc}, logger); err != nil {
+		logger.WarnContext(ctx, "kurulumlar toparlanamadı", slog.Any("error", err))
 	}
 	return w, nil
 }
@@ -178,6 +192,50 @@ func downloadNotifier(q *dbgen.Queries, bus *events.Bus, logger *slog.Logger) fu
 			logger.DebugContext(ctx, "indirme olayı yayınlanamadı", slog.Any("error", err))
 		}
 	}
+}
+
+// installationNotifier publishes model.installation.updated with the current row.
+func installationNotifier(q *dbgen.Queries, bus *events.Bus, logger *slog.Logger) func(context.Context, uuid.UUID) {
+	return func(ctx context.Context, id uuid.UUID) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		i, err := q.GetInstallation(ctx, id)
+		if err != nil {
+			return // removed meanwhile
+		}
+		if _, err := bus.Publish(ctx, install.EventUpdated, install.ToAPI(i)); err != nil {
+			logger.DebugContext(ctx, "kurulum olayı yayınlanamadı", slog.Any("error", err))
+		}
+	}
+}
+
+// runtimesDir is registry/runtimes next to the catalog (ADR-030). Empty when
+// the catalog cannot be found; installations then fail with a clear reason.
+func runtimesDir(cfg config.Config) string {
+	dir, err := registry.FindDir(cfg.Registry.Dir)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(dir), "runtimes")
+}
+
+// findUV resolves the uv executable: BAZ_UV_PATH, then PATH, then uv's
+// default install location (a GUI-started process may have a short PATH).
+func findUV(cfg config.Config, logger *slog.Logger) string {
+	if cfg.Storage.UVPath != "" {
+		return cfg.Storage.UVPath
+	}
+	if p, err := exec.LookPath("uv"); err == nil {
+		return p
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		p := filepath.Join(home, ".local", "bin", "uv")
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+			return p
+		}
+	}
+	logger.Warn("uv bulunamadı; model kurulumları başarısız olur (BAZ_UV_PATH)")
+	return ""
 }
 
 func openStorage(ctx context.Context, cfg config.Config, logger *slog.Logger) (storage.Root, error) {
@@ -248,6 +306,8 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 	defer func() { _ = queueClient.Close() }()
 	downloadService := download.NewService(queries, download.QueueEnqueuer{Client: queueClient}, root,
 		downloadNotifier(queries, apiBus, logger), logger)
+	installService := install.NewService(queries, install.QueueEnqueuer{Client: queueClient}, root,
+		runtimesDir(cfg), installationNotifier(queries, apiBus, logger), logger)
 
 	deps := app.Deps{
 		DB:         pool,
@@ -260,6 +320,8 @@ func runAPI(ctx context.Context, logOut io.Writer) error {
 		ModelHub:   hubChecker,
 		Downloads:  downloadService,
 		Events:     apiBus,
+
+		Installations: installService,
 	}
 	if cfg.Worker.Embedded {
 		worker, err := startWorker(ctx, cfg, rdb, pool, root, logger)

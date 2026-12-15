@@ -14,9 +14,11 @@ import (
 
 // Well-known directories under the root (docs/architecture/infrastructure.md).
 const (
-	DirDownloads = "models/downloads"
-	DirInstalled = "models/installed"
-	DirTemp      = "temp"
+	DirDownloads    = "models/downloads"
+	DirInstalled    = "models/installed"
+	DirEnvironments = "models/environments"
+	DirLogs         = "logs"
+	DirTemp         = "temp"
 )
 
 // ErrUnsafePath reports a relative path that would leave the root.

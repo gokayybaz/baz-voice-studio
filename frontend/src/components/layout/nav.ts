@@ -84,7 +84,7 @@ export const pages: Record<PageKey, PageInfo> = {
   enhance: { phase: 5 },
   analysis: { phase: 5 },
   modelsExplore: { phase: 2, ready: true },
-  modelsInstalled: { phase: 2, spike: "02.07" },
+  modelsInstalled: { phase: 2, ready: true },
   modelsManager: { phase: 2, spike: "02.08" },
   benchmarks: { phase: 6 },
   hardware: { phase: 1 },

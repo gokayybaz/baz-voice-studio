@@ -31,6 +31,9 @@ export type HubIssue = components["schemas"]["HubIssue"];
 export type ModelDownload = components["schemas"]["ModelDownload"];
 export type DownloadStatus = components["schemas"]["DownloadStatus"];
 export type LicenseAcceptance = components["schemas"]["LicenseAcceptance"];
+export type ModelInstallation = components["schemas"]["ModelInstallation"];
+export type InstallationStatus = components["schemas"]["InstallationStatus"];
+export type InstallationPhase = components["schemas"]["InstallationPhase"];
 export type ModelFilters = NonNullable<paths["/models"]["get"]["parameters"]["query"]>;
 
 /** Varsayılan API adresi; `NEXT_PUBLIC_BAZ_API_URL` ile değiştirilir (frontend/.env.local). */
@@ -244,6 +247,42 @@ export function revokeModelLicense(key: string, client: ApiClient = createApiCli
 /** Tamamlanmış ya da iptal edilmiş indirmeyi dosyalarıyla siler (204). */
 export function deleteDownload(id: string, client: ApiClient = createApiClient()) {
   return noContent(() => client.DELETE("/downloads/{id}", { params: { path: { id } } }));
+}
+
+/**
+ * Doğrulanmış indirmeyi kurar (202): izole Python ortamı, duman testi, dosyaların
+ * yerleştirilmesi. Adımlar `model.installation.updated` olaylarıyla gelir.
+ */
+export function startModelInstall(
+  key: string,
+  version: string,
+  client: ApiClient = createApiClient(),
+): Promise<ModelInstallation> {
+  return unwrap(() =>
+    client.POST("/models/{key}/versions/{version}/install", {
+      params: { path: { key, version } },
+    }),
+  );
+}
+
+/** Kurulumlar, en yeniden eskiye. */
+export function fetchInstallations(
+  client: ApiClient = createApiClient(),
+): Promise<ModelInstallation[]> {
+  return unwrap(() => client.GET("/installations"));
+}
+
+/** Başarısız kurulumu yeniden kuyruğa alır. */
+export function retryInstallation(
+  id: string,
+  client: ApiClient = createApiClient(),
+): Promise<ModelInstallation> {
+  return unwrap(() => client.POST("/installations/{id}/retry", { params: { path: { id } } }));
+}
+
+/** Kurulumu ortamı ve dosyalarıyla kaldırır (204). */
+export function removeInstallation(id: string, client: ApiClient = createApiClient()) {
+  return noContent(() => client.DELETE("/installations/{id}", { params: { path: { id } } }));
 }
 
 /** Gövdesiz (204) yanıt bekleyen istek; hata gövdesi ApiError'a dönüşür. */

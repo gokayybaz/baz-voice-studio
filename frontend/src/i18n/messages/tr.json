@@ -481,6 +481,67 @@
       "verify": "Doğrula",
       "verifiedSummary": "{hashed, plural, one {# dosyanın} other {# dosyanın}} SHA-256 özeti katalogla uyuşuyor{small, plural, =0 {.} one {; # küçük dosya boyutuyla denetlendi.} other {; # küçük dosya boyutuyla denetlendi.}}"
     },
+    "install": {
+      "title": "Kurulum",
+      "explain": "Model, kendine ait izole bir Python ortamına kurulur: sürüm sabit kilit dosyasından paketler yüklenir, ağ kapalıyken duman testi çalışır, geçerse indirilen dosyalar kurulum dizinine taşınır. İlk kurulum paketleri indirdiği için birkaç dakika sürebilir.",
+      "start": "Kur",
+      "retry": "Yeniden dene",
+      "remove": "Kaldır",
+      "removeTitle": "Kurulum kaldırılsın mı?",
+      "removeDescription": "Python ortamı ve kurulu model dosyaları silinir. Yeniden kurmak için modeli yeniden indirmeniz gerekir.",
+      "removeFailedDescription": "Yarım kalan Python ortamı silinir. İndirilen dosyalar yerinde kalır; yeniden kurabilirsiniz.",
+      "removeConfirm": "Kaldır",
+      "stepsLabel": "Kurulum adımları",
+      "smokeLabel": "Duman testi",
+      "checkOk": "geçti",
+      "checkFailed": "geçmedi",
+      "runtime": "Runtime",
+      "python": "Python",
+      "packages": "Paketler",
+      "packageCount": "(toplam {count} paket)",
+      "accelerators": "Hızlandırıcı",
+      "available": "var",
+      "absent": "yok",
+      "status": {
+        "pending": "Sırada",
+        "installing": "Kuruluyor",
+        "installed": "Kurulu",
+        "failed": "Başarısız",
+        "removing": "Kaldırılıyor"
+      },
+      "help": {
+        "pending": "Kurulum sırada; çalışan bir görev işleyicisi bekleniyor.",
+        "installing": "Kuruluyor. Pencereyi kapatabilirsiniz; kurulum arka planda sürer.",
+        "installed": "Ortam hazır ve duman testi geçti. Model, motor tarafından yüklenmeye hazır.",
+        "failed": "Kurulum durdu. İndirilen dosyalar yerinde; nedeni giderip yeniden deneyebilirsiniz.",
+        "removing": "Ortam ve dosyalar siliniyor."
+      },
+      "phase": {
+        "environment": "Python ortamı kuruluyor",
+        "smoke": "Duman testi",
+        "finalize": "Dosyalar yerleştiriliyor"
+      },
+      "stepState": {
+        "done": "tamamlandı",
+        "current": "sürüyor",
+        "todo": "bekliyor"
+      },
+      "check": {
+        "imports": "Paketler yükleniyor",
+        "config": "Model yapılandırması okunuyor",
+        "weights": "Ağırlık dosyaları okunuyor",
+        "files": "Gerekli dosyalar mevcut"
+      }
+    },
+    "installed": {
+      "empty": "Henüz kurulu model yok",
+      "emptyDescription": "Model Kaşifi'nden bir sürümü indirip doğruladıktan sonra kurabilirsiniz.",
+      "explore": "Model Kaşifi'ne git",
+      "errorTitle": "Kurulumlar alınamadı",
+      "open": "Ayrıntı",
+      "listLabel": "Kurulumlar",
+      "location": "Konum"
+    },
     "license": {
       "accepted": "Kabul edildi · {date}",
       "notAccepted": "Bu modeli indirmek için lisansını kabul etmeniz gerekir.",

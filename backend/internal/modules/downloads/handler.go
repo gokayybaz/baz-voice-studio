@@ -159,6 +159,9 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, download.ErrAlreadyExists):
 		httpx.WriteError(w, r, h.logger, apierror.New(http.StatusConflict, apierror.CodeConflict,
 			"Bu sürüm için zaten bir indirme var."))
+	case errors.Is(err, download.ErrAlreadyInstalled):
+		httpx.WriteError(w, r, h.logger, apierror.New(http.StatusConflict, apierror.CodeConflict,
+			"Bu sürüm zaten kurulu; yeniden indirmek için önce kurulumu kaldırın."))
 	case errors.Is(err, download.ErrLicenseNotAccepted):
 		httpx.WriteError(w, r, h.logger, apierror.New(http.StatusConflict, CodeLicenseNotAccepted,
 			"Modelin lisansı kabul edilmedi. İndirmeden önce lisans koşullarını okuyup kabul edin."))

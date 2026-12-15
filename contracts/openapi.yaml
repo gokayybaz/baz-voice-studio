@@ -23,6 +23,8 @@ tags:
     description: Model kataloğu (registry/catalog, ADR-008, ADR-024)
   - name: downloads
     description: Model indirmeleri (ADR-028)
+  - name: installations
+    description: Model kurulumları — izole Python ortamı (ADR-030)
 paths:
   /system/health:
     get:
@@ -347,6 +349,114 @@ paths:
                 $ref: "#/components/schemas/ModelDownloadResponse"
         default:
           $ref: "#/components/responses/Error"
+  /models/{key}/versions/{version}/install:
+    post:
+      operationId: startModelInstall
+      tags: [installations]
+      summary: İndirilen sürümü kurar
+      description: |
+        Sürümün runtime'ı için `registry/runtimes/<runtime>/uv.lock`'tan izole bir Python ortamı
+        kurar, ortamda ağ kapalıyken duman testi çalıştırır (paketler, model yapılandırması,
+        ağırlık dosyaları, hızlandırıcılar) ve geçerse doğrulanmış indirmenin dosyalarını kurulum
+        dizinine taşır (ADR-030). Arka planda çalışır; ilerleme `model.installation.updated`
+        olaylarıyla izlenir. Kurulum bitince indirme kaydı silinir.
+        Doğrulanmış indirme yoksa 409 `DOWNLOAD_REQUIRED`; zaten bir kurulum varsa 409 `CONFLICT`.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9][a-z0-9._-]{0,63}$"
+      responses:
+        "202":
+          description: Kurulum kuyruğa alındı
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelInstallationResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /installations:
+    get:
+      operationId: listInstallations
+      tags: [installations]
+      summary: Kurulumlar
+      description: En yeniden eskiye; kurulu, süren ve başarısız kurulumlar.
+      responses:
+        "200":
+          description: Kurulumlar
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelInstallationListResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /installations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/InstallationID"
+    get:
+      operationId: getInstallation
+      tags: [installations]
+      summary: Tek kurulum
+      responses:
+        "200":
+          description: Kurulum
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelInstallationResponse"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: removeInstallation
+      tags: [installations]
+      summary: Kurulumu kaldırır
+      description: |
+        Python ortamı ve kurulu model dosyaları silinir. Kurulu ya da başarısız kurulum için;
+        süren kurulum kaldırılamaz (409). Başarısız kurulumun indirmesi yerinde kalır.
+      responses:
+        "204":
+          description: Kaldırıldı
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+        default:
+          $ref: "#/components/responses/Error"
+  /installations/{id}/retry:
+    post:
+      operationId: retryInstallation
+      tags: [installations]
+      summary: Başarısız kurulumu yeniden dener
+      parameters:
+        - $ref: "#/components/parameters/InstallationID"
+      responses:
+        "200":
+          description: Kuyruğa alınan kurulum
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelInstallationResponse"
+        default:
+          $ref: "#/components/responses/Error"
   /downloads:
     get:
       operationId: listDownloads
@@ -508,6 +618,8 @@ paths:
         - `system.resources`: yaklaşık 2 sn'de bir; `data` bir `Resources`.
         - `model.download.updated`: indirme durumu ya da ilerlemesi değişti (yaklaşık saniyede bir);
           `data` bir `ModelDownload`.
+        - `model.installation.updated`: kurulumun durumu ya da adımı değişti; `data` bir
+          `ModelInstallation`.
         - Olay veriyolundaki diğer olaylar (ör. `system.ping.completed`) olduğu gibi iletilir.
           Redis erişilemezse bu olaylar gelmez, kaynak ölçümleri gelmeye devam eder.
         - 15 sn'de bir `:` ile başlayan yorum satırı (bağlantıyı canlı tutar).
@@ -524,6 +636,13 @@ paths:
 components:
   parameters:
     DownloadID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InstallationID:
       name: id
       in: path
       required: true
@@ -559,7 +678,8 @@ components:
         Makine tarafından okunabilir hata kodu. Bilinen kodlar: `VALIDATION_FAILED`,
         `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
         `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`, `LICENSE_NOT_ACCEPTED` (409: modelin
-        lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez). İstemciler bilinmeyen kodları
+        lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez), `DOWNLOAD_REQUIRED`
+        (409: kurulum için sürümün doğrulanmış bir indirmesi gerekir). İstemciler bilinmeyen kodları
         genel hata olarak ele almalıdır.
       examples: [NOT_FOUND]
     ErrorBody:
@@ -1104,6 +1224,9 @@ components:
         download:
           $ref: "#/components/schemas/ModelDownload"
           description: Sürümün güncel (iptal edilmemiş) indirmesi; yoksa alan yok
+        installation:
+          $ref: "#/components/schemas/ModelInstallation"
+          description: Sürümün kurulumu; yoksa alan yok
     ModelSummary:
       type: object
       additionalProperties: false
@@ -1297,6 +1420,130 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ModelDownload"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    InstallationStatus:
+      type: string
+      enum: [pending, installing, installed, failed, removing]
+      x-enum-varnames: [InstallationPending, InstallationInstalling, InstallationInstalled, InstallationFailed, InstallationRemoving]
+      description: |
+        `pending`: kuyrukta · `installing`: kuruluyor (`phase`) · `installed`: ortam hazır, duman
+        testi geçti, dosyalar kurulum dizininde · `failed`: durdu, `error` nedenini söyler; yeniden
+        denenebilir ya da kaldırılabilir · `removing`: kaldırılıyor.
+    InstallationPhase:
+      type: string
+      enum: [environment, smoke, finalize]
+      x-enum-varnames: [PhaseEnvironment, PhaseSmoke, PhaseFinalize]
+      description: "`environment`: Python ortamı kuruluyor (uv sync) · `smoke`: duman testi · `finalize`: dosyalar taşınıyor"
+    InstalledPackage:
+      type: object
+      additionalProperties: false
+      required: [name, version]
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+    SmokeCheck:
+      type: object
+      additionalProperties: false
+      required: [name, ok, detail]
+      properties:
+        name:
+          type: string
+          description: "`imports`, `config`, `weights`, `files` (runtime'a göre)"
+        ok:
+          type: boolean
+        detail:
+          type: string
+    SmokeTest:
+      type: object
+      additionalProperties: false
+      required: [ok, python, checks]
+      description: Ortamda, ağ kapalıyken çalışan duman testinin sonucu. Model belleğe yüklenmez.
+      properties:
+        ok:
+          type: boolean
+        python:
+          type: string
+        packages:
+          type: object
+          additionalProperties:
+            type: string
+          description: Runtime'ın ana paketleri ve sürümleri
+        devices:
+          type: object
+          additionalProperties:
+            type: boolean
+          description: Ortamdan görünen hızlandırıcılar (`mps`, `cuda`)
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmokeCheck"
+    ModelInstallation:
+      type: object
+      additionalProperties: false
+      required: [id, model_key, model_name, version, status, runtime, source_revision, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        model_key:
+          type: string
+        model_name:
+          type: string
+        version:
+          type: string
+        status:
+          $ref: "#/components/schemas/InstallationStatus"
+        phase:
+          $ref: "#/components/schemas/InstallationPhase"
+        runtime:
+          type: string
+          description: "`registry/runtimes` altındaki ortam tanımı"
+        source_revision:
+          type: string
+        python_version:
+          type: string
+        packages:
+          type: array
+          description: Ortama kurulan bütün paketler
+          items:
+            $ref: "#/components/schemas/InstalledPackage"
+        smoke_test:
+          $ref: "#/components/schemas/SmokeTest"
+        error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+        installed_at:
+          type: string
+          format: date-time
+    ModelInstallationResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/ModelInstallation"
+        meta:
+          $ref: "#/components/schemas/Meta"
+    ModelInstallationListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelInstallation"
         meta:
           $ref: "#/components/schemas/Meta"
     ResourcesResponse:

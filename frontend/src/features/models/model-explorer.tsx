@@ -3,15 +3,7 @@
 import { ChevronDownIcon, CompassIcon, SearchIcon, XIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  type ComponentProps,
-  useEffect,
-  useEffectEvent,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentProps, useEffect, useEffectEvent, useId, useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -311,11 +303,12 @@ export function ModelExplorer() {
   const setInspectorOpen = useUiStore((s) => s.setInspectorOpen);
   const active = hasActiveFilters(filters);
 
-  // Adreste seçili model varsa (paylaşılan bağlantı) panel açık gelir.
-  const openedFromUrl = useRef(false);
+  // Adreste seçili model varsa (paylaşılan bağlantı, Kurulu Modeller'den gelen
+  // bağlantı) panel açık gelir. Next sayfayı gizleyip geri getirdiğinde de
+  // (Activity) efekt yeniden çalışır; bir ref ile "yalnızca ilk kez" denirse
+  // geri dönüşte panel kapalı kalır.
   useEffect(() => {
-    if (selected && !openedFromUrl.current) setInspectorOpen(true);
-    openedFromUrl.current = true;
+    if (selected) setInspectorOpen(true);
   }, [selected, setInspectorOpen]);
 
   const onSelect = (key: string) => {
