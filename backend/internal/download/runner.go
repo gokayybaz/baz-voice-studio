@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 const (
 	StatusPending     = "pending"
 	StatusDownloading = "downloading"
+	StatusVerifying   = "verifying"
 	StatusPaused      = "paused"
 	StatusCompleted   = "completed"
 	StatusFailed      = "failed"
@@ -41,6 +43,7 @@ type Store interface {
 	GetDownload(ctx context.Context, id uuid.UUID) (dbgen.ModelDownloadsView, error)
 	StartDownload(ctx context.Context, arg dbgen.StartDownloadParams) (uuid.UUID, error)
 	UpdateDownloadProgress(ctx context.Context, arg dbgen.UpdateDownloadProgressParams) (string, error)
+	BeginVerification(ctx context.Context, arg dbgen.BeginVerificationParams) (uuid.UUID, error)
 	CompleteDownload(ctx context.Context, arg dbgen.CompleteDownloadParams) (uuid.UUID, error)
 	FailDownload(ctx context.Context, arg dbgen.FailDownloadParams) (uuid.UUID, error)
 	RecordPausedProgress(ctx context.Context, arg dbgen.RecordPausedProgressParams) error
@@ -70,6 +73,8 @@ type Runner struct {
 	store Store
 	root  storage.Root
 	opt   Options
+	// beforeVerify runs before each file is hashed (tests).
+	beforeVerify func(path string)
 }
 
 // NewRunner creates a runner writing under root.
@@ -110,7 +115,8 @@ var (
 	errStalled = errors.New("bağlantı yanıt vermiyor")
 )
 
-// Run downloads every file of a download. It returns nil when the download
+// Run downloads every file of a download and verifies the SHA-256 of every
+// file the catalog has a digest for. It returns nil when the download
 // completed, failed (recorded on the row) or was paused/cancelled meanwhile.
 // It returns the context error when ctx ends (worker shutdown): the row stays
 // "downloading" and the requeued task continues from the partial files.
@@ -131,10 +137,11 @@ func (r *Runner) Run(ctx context.Context, id uuid.UUID, attempt int32) error {
 	err = r.download(ctx, d, attempt, logger)
 	switch {
 	case err == nil:
-		if _, err := r.store.CompleteDownload(ctx, dbgen.CompleteDownloadParams{ID: id, Attempt: attempt}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		verified := ToAPI(d).BytesToVerify
+		if _, err := r.store.CompleteDownload(ctx, dbgen.CompleteDownloadParams{ID: id, Attempt: attempt, BytesVerified: verified}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		logger.InfoContext(ctx, "model indirildi", slog.Int64("bytes", d.BytesTotal))
+		logger.InfoContext(ctx, "model indirildi ve doğrulandı", slog.Int64("bytes", d.BytesTotal))
 	case errors.Is(err, errStopped):
 		// The API changed the status; on cancel the files go too (the API also
 		// removes them, but this worker may have recreated a directory meanwhile).
@@ -149,7 +156,9 @@ func (r *Runner) Run(ctx context.Context, id uuid.UUID, attempt int32) error {
 			msg = msg[:500]
 		}
 		logger.WarnContext(ctx, "model indirilemedi", slog.Any("error", err))
-		if _, ferr := r.store.FailDownload(ctx, dbgen.FailDownloadParams{ID: id, Attempt: attempt, Error: &msg}); ferr != nil && !errors.Is(ferr, pgx.ErrNoRows) {
+		// What is on disk now: a file that failed verification was removed.
+		onDisk := r.bytesOnDisk(d)
+		if _, ferr := r.store.FailDownload(ctx, dbgen.FailDownloadParams{ID: id, Attempt: attempt, Error: &msg, BytesDone: onDisk}); ferr != nil && !errors.Is(ferr, pgx.ErrNoRows) {
 			return ferr
 		}
 	}
@@ -191,6 +200,9 @@ func (r *Runner) download(ctx context.Context, d dbgen.ModelDownloadsView, attem
 	var progress atomic.Int64
 	progress.Store(done)
 	var current atomic.Pointer[string]
+	// ph is the phase the row is in; the watcher writes progress for it. The
+	// switch to verification holds ph.mu so no progress write sees a stale phase.
+	ph := &phase{status: StatusDownloading}
 	// attempt is cancelled by the watcher when the connection stalls; runCtx
 	// when the row is no longer "downloading" (pause/cancel).
 	var attemptCancel atomic.Pointer[context.CancelCauseFunc]
@@ -198,7 +210,7 @@ func (r *Runner) download(ctx context.Context, d dbgen.ModelDownloadsView, attem
 	watchDone := make(chan struct{})
 	go func() {
 		defer close(watchDone)
-		r.watch(runCtx, stop, d.ID, attempt, &progress, &current, func() {
+		r.watch(runCtx, stop, d.ID, attempt, ph, &progress, &current, func() {
 			if c := attemptCancel.Load(); c != nil {
 				(*c)(errStalled)
 			}
@@ -207,7 +219,7 @@ func (r *Runner) download(ctx context.Context, d dbgen.ModelDownloadsView, attem
 	defer func() {
 		stop(nil)
 		<-watchDone
-		if errors.Is(context.Cause(runCtx), errStopped) {
+		if errors.Is(context.Cause(runCtx), errStopped) && ph.get() == StatusDownloading {
 			// Paused: store what is on disk (the last tick may be a second old).
 			// A no-op unless the row is paused with this attempt.
 			_ = r.store.RecordPausedProgress(context.WithoutCancel(ctx), dbgen.RecordPausedProgressParams{ID: d.ID, Attempt: attempt, BytesDone: progress.Load()})
@@ -253,29 +265,101 @@ func (r *Runner) download(ctx context.Context, d dbgen.ModelDownloadsView, attem
 			}
 		}
 	}
+
+	// Every byte is on disk: verify.
+	ph.mu.Lock()
+	_, err = r.store.BeginVerification(ctx, dbgen.BeginVerificationParams{ID: d.ID, Attempt: attempt})
+	if err == nil {
+		ph.status = StatusVerifying
+		progress.Store(0)
+		current.Store(nil)
+	}
+	ph.mu.Unlock()
+	if errors.Is(err, pgx.ErrNoRows) {
+		stop(errStopped)
+		return errStopped
+	}
+	if err != nil {
+		return err
+	}
+	r.opt.Notify(ctx, d.ID)
+	for i, f := range files {
+		if f.SHA256 == "" {
+			continue // small files without a catalog digest: the size was checked
+		}
+		current.Store(&f.Path)
+		if r.beforeVerify != nil {
+			r.beforeVerify(f.Path)
+		}
+		if err := verifyFile(runCtx, targets[i], f.SHA256, func(n int64) { progress.Add(n) }); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if cause := context.Cause(runCtx); cause != nil {
+				return cause
+			}
+			return fmt.Errorf("%s: %w", f.Path, err)
+		}
+	}
 	return nil
+}
+
+// phase is the row status the runner is writing progress for.
+type phase struct {
+	mu     sync.Mutex
+	status string
+}
+
+func (p *phase) get() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.status
+}
+
+// bytesOnDisk is the download's progress as the files on disk show it.
+func (r *Runner) bytesOnDisk(d dbgen.ModelDownloadsView) *int64 {
+	var files []File
+	if err := json.Unmarshal(d.Files, &files); err != nil {
+		return nil
+	}
+	var n int64
+	for _, f := range files {
+		target, err := r.root.Join(d.StorageDir, f.Path)
+		if err != nil {
+			return nil
+		}
+		n += existingBytes(target, f.SizeBytes)
+	}
+	return &n
 }
 
 // watch records progress every interval and stops the download when the row
 // is no longer "downloading" (paused or cancelled by the API, possibly from
 // another process). When no byte arrived for StallTimeout it calls stall,
 // which aborts the current request so it is retried.
-func (r *Runner) watch(ctx context.Context, stop context.CancelCauseFunc, id uuid.UUID, attempt int32, progress *atomic.Int64, current *atomic.Pointer[string], stall func()) {
+func (r *Runner) watch(ctx context.Context, stop context.CancelCauseFunc, id uuid.UUID, attempt int32, ph *phase, progress *atomic.Int64, current *atomic.Pointer[string], stall func()) {
 	ticker := time.NewTicker(r.opt.ProgressInterval)
 	defer ticker.Stop()
 	last := progress.Load()
 	lastMove := time.Now()
+	lastPhase := StatusDownloading
 	var speed float64
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
+			ph.mu.Lock()
+			status := ph.status
 			cur := progress.Load()
+			if status != lastPhase {
+				// Verification started: its counter starts from zero.
+				lastPhase, last, speed, lastMove = status, 0, 0, now
+			}
 			delta := cur - last
 			if delta > 0 {
 				lastMove = now
-			} else if now.Sub(lastMove) >= r.opt.StallTimeout {
+			} else if status == StatusDownloading && now.Sub(lastMove) >= r.opt.StallTimeout {
 				stall()
 				lastMove = now // the retry gets a full StallTimeout of its own
 			}
@@ -289,8 +373,9 @@ func (r *Runner) watch(ctx context.Context, stop context.CancelCauseFunc, id uui
 			}
 			bps := int64(speed)
 			_, err := r.store.UpdateDownloadProgress(ctx, dbgen.UpdateDownloadProgressParams{
-				ID: id, Attempt: attempt, BytesDone: cur, SpeedBps: &bps, CurrentFile: current.Load(),
+				ID: id, Attempt: attempt, Status: status, Bytes: cur, SpeedBps: &bps, CurrentFile: current.Load(),
 			})
+			ph.mu.Unlock()
 			if errors.Is(err, pgx.ErrNoRows) {
 				stop(errStopped)
 				return

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLinkIcon, FileIcon } from "lucide-react";
+import { FileIcon } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -12,28 +12,12 @@ import { ApiError, type ModelDetail, type ModelVersionDetail } from "@/lib/api/c
 import { formatBytes } from "@/lib/format/bytes";
 
 import { CommercialBadge, DeviceStatusBadge, RemoteCodeBadge, SupportBadge } from "./badges";
-import { DownloadSection } from "./download-section";
+import { DownloadSection, LicenseAcceptanceStatus } from "./download-section";
+import { ExternalLink } from "./external-link";
 import { DEVICES } from "./filters";
 import { HubCheckButton, HubSection } from "./hub-section";
 import { useModel } from "./queries";
 import { languageName } from "./summary";
-
-/** Dış bağlantı: yeni sekmede, yönlendiren bilgisi gönderilmeden. */
-function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
-  const t = useTranslations("models.detail");
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 break-all text-primary underline-offset-4 hover:underline"
-    >
-      {children}
-      <ExternalLinkIcon aria-hidden="true" className="size-3 shrink-0" />
-      <span className="sr-only">{t("external")}</span>
-    </a>
-  );
-}
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -64,7 +48,7 @@ function useDate() {
     });
 }
 
-function VersionSection({ modelKey, version }: { modelKey: string; version: ModelVersionDetail }) {
+function VersionSection({ model, version }: { model: ModelDetail; version: ModelVersionDetail }) {
   const t = useTranslations("models");
   const locale = useLocale();
   const date = useDate();
@@ -121,7 +105,7 @@ function VersionSection({ modelKey, version }: { modelKey: string; version: Mode
 
       {version.catalog_status === "active" || version.download ? (
         <Block title={t("download.title")}>
-          <DownloadSection modelKey={modelKey} version={version} />
+          <DownloadSection model={model} version={version} />
         </Block>
       ) : null}
 
@@ -264,6 +248,7 @@ function DetailBody({ model }: { model: ModelDetail }) {
               {t("detail.checkedAt", { date: date(license.source.checked_at) })}
             </span>
           </p>
+          <LicenseAcceptanceStatus model={model} />
         </div>
       </Block>
 
@@ -276,7 +261,7 @@ function DetailBody({ model }: { model: ModelDetail }) {
       {versions.map((v) => (
         <div key={v.version} className="space-y-5">
           <Separator />
-          <VersionSection modelKey={model.key} version={v} />
+          <VersionSection model={model} version={v} />
         </div>
       ))}
 

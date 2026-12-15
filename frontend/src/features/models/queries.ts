@@ -5,6 +5,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { type QueryClient } from "@tanstack/react-query";
 
 import {
+  acceptModelLicense,
   ApiError,
   changeDownload,
   checkModelHub,
@@ -15,6 +16,7 @@ import {
   type ModelDetail,
   type ModelDownload,
   type ModelFilters,
+  revokeModelLicense,
   startModelDownload,
 } from "@/lib/api/client";
 
@@ -106,6 +108,31 @@ export function useChangeDownload(download: ModelDownload) {
   return useMutation({
     mutationFn: (action: DownloadAction) => changeDownload(download.id, action),
     onSuccess: (d) => applyDownload(client, d.model_key, d.version, d),
+  });
+}
+
+/** Lisans kabulü; yanıt ayrıntı önbelleğine yazılır. */
+export function useAcceptLicense(modelKey: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => acceptModelLicense(modelKey),
+    onSuccess: (acceptance) =>
+      client.setQueryData<ModelDetail>(modelKeys.detail(modelKey), (detail) =>
+        detail ? { ...detail, license_acceptance: acceptance } : detail,
+      ),
+  });
+}
+
+export function useRevokeLicense(modelKey: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => revokeModelLicense(modelKey),
+    onSuccess: () =>
+      client.setQueryData<ModelDetail>(modelKeys.detail(modelKey), (detail) => {
+        if (!detail) return detail;
+        const { license_acceptance: _revoked, ...rest } = detail;
+        return rest;
+      }),
   });
 }
 

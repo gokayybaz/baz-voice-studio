@@ -266,6 +266,49 @@ paths:
                 $ref: "#/components/schemas/ModelDetailResponse"
         default:
           $ref: "#/components/responses/Error"
+  /models/{key}/license-acceptance:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+    put:
+      operationId: acceptModelLicense
+      tags: [models]
+      summary: Modelin lisansını kabul eder
+      description: |
+        Modelin katalogdaki güncel lisansı kabul edilir; o anki lisans adı ve adresi saklanır.
+        İndirme başlatmak ve sürdürmek bunu gerektirir (ADR-029). Katalogdaki lisans kimliği
+        sonradan değişirse kabul geçersiz olur. Tekrar çağrılırsa kabul tarihi yenilenir.
+      responses:
+        "200":
+          description: Kabul kaydı
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseAcceptanceResponse"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: revokeModelLicense
+      tags: [models]
+      summary: Lisans kabulünü geri alır
+      description: |
+        Süren indirmeler durmaz; yeni indirme ve devam ettirme yeniden kabul ister.
+        Kabul yoksa da 204.
+      responses:
+        "204":
+          description: Kabul geri alındı
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+        default:
+          $ref: "#/components/responses/Error"
   /models/{key}/versions/{version}/download:
     post:
       operationId: startModelDownload
@@ -275,8 +318,10 @@ paths:
         Sürümün katalogdaki dosyalarını, sabit revizyonda Hugging Face'ten veri dizinine
         indirir (ADR-028). İndirme arka planda çalışır; yanıt kuyruğa alınmış indirmedir,
         ilerleme `model.download.updated` olaylarıyla ve `GET /downloads/{id}` ile izlenir.
-        Bir sürümün aynı anda tek bir (iptal edilmemiş) indirmesi olur: varsa 409.
-        Bütünlük (SHA-256) doğrulaması bu uçta yapılmaz; tamamlanan indirme "doğrulanmadı"dır.
+        Bir sürümün aynı anda tek bir (iptal edilmemiş) indirmesi olur: varsa 409 `CONFLICT`.
+        Modelin güncel lisansı kabul edilmemişse 409 `LICENSE_NOT_ACCEPTED`
+        (`PUT /models/{key}/license-acceptance`, ADR-029). Bütün baytlar inince SHA-256'sı
+        katalogda olan dosyalar doğrulanır (`verifying`); "tamamlandı" doğrulanmış demektir.
       parameters:
         - name: key
           in: path
@@ -390,12 +435,36 @@ paths:
       summary: İndirmeye devam eder
       description: |
         Duraklatılmış ya da başarısız indirme yeniden kuyruğa alınır ve kaldığı bayttan
-        (HTTP Range) devam eder.
+        (HTTP Range) devam eder. Modelin lisansı artık kabul edilmiş değilse 409
+        `LICENSE_NOT_ACCEPTED`.
       parameters:
         - $ref: "#/components/parameters/DownloadID"
       responses:
         "200":
           description: Güncel indirme
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelDownloadResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /downloads/{id}/verify:
+    post:
+      operationId: verifyDownload
+      tags: [downloads]
+      summary: Tamamlanmış indirmeyi yeniden doğrular
+      description: |
+        Dosyalar yeniden okunur ve SHA-256 özetleri katalogla karşılaştırılır (02.05'te
+        doğrulanmadan tamamlanmış indirmeler ya da diskten şüphe). Eksik dosya önce yeniden
+        iner. Yalnızca tamamlanmış indirme için; değilse 409.
+      parameters:
+        - $ref: "#/components/parameters/DownloadID"
+      responses:
+        "200":
+          description: Kuyruğa alınan indirme
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestID"
@@ -489,7 +558,8 @@ components:
       description: |
         Makine tarafından okunabilir hata kodu. Bilinen kodlar: `VALIDATION_FAILED`,
         `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
-        `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`. İstemciler bilinmeyen kodları
+        `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`, `LICENSE_NOT_ACCEPTED` (409: modelin
+        lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez). İstemciler bilinmeyen kodları
         genel hata olarak ele almalıdır.
       examples: [NOT_FOUND]
     ErrorBody:
@@ -1076,6 +1146,8 @@ components:
           format: uri
         license:
           $ref: "#/components/schemas/ModelLicense"
+        license_acceptance:
+          $ref: "#/components/schemas/LicenseAcceptance"
         catalog_status:
           $ref: "#/components/schemas/CatalogStatus"
         catalog_file:
@@ -1110,18 +1182,44 @@ components:
           $ref: "#/components/schemas/ModelDetail"
         meta:
           $ref: "#/components/schemas/Meta"
+    LicenseAcceptance:
+      type: object
+      additionalProperties: false
+      required: [license_id, license_name, license_url, accepted_at]
+      description: Modelin güncel lisansının kabulü; kabul edildiği andaki lisans adı ve adresi
+      properties:
+        license_id:
+          type: string
+        license_name:
+          type: string
+        license_url:
+          type: string
+        accepted_at:
+          type: string
+          format: date-time
+    LicenseAcceptanceResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          $ref: "#/components/schemas/LicenseAcceptance"
+        meta:
+          $ref: "#/components/schemas/Meta"
     DownloadStatus:
       type: string
-      enum: [pending, downloading, paused, completed, failed, cancelled]
-      x-enum-varnames: [DownloadPending, DownloadDownloading, DownloadPaused, DownloadCompleted, DownloadFailed, DownloadCancelled]
+      enum: [pending, downloading, verifying, paused, completed, failed, cancelled]
+      x-enum-varnames: [DownloadPending, DownloadDownloading, DownloadVerifying, DownloadPaused, DownloadCompleted, DownloadFailed, DownloadCancelled]
       description: |
-        `pending`: kuyrukta · `downloading`: iniyor · `paused`: duraklatıldı (baytlar korunur) ·
-        `completed`: bütün baytlar indi, boyutlar katalogla uyuşuyor; SHA-256 henüz doğrulanmadı ·
-        `failed`: durdu, `error` nedenini söyler; devam ettirilebilir · `cancelled`: dosyalar silindi.
+        `pending`: kuyrukta · `downloading`: iniyor · `verifying`: bütün baytlar indi, SHA-256
+        özetleri karşılaştırılıyor · `paused`: duraklatıldı (baytlar korunur) · `completed`:
+        boyutlar ve SHA-256 özetleri katalogla uyuşuyor (`verified_at`; 02.05'ten kalan
+        kayıtlarda boş: doğrulanmamış) · `failed`: durdu, `error` nedenini söyler; devam
+        ettirilebilir · `cancelled`: dosyalar silindi.
     ModelDownload:
       type: object
       additionalProperties: false
-      required: [id, model_key, model_name, version, status, source_revision, files_total, bytes_total, bytes_done, created_at, updated_at]
+      required: [id, model_key, model_name, version, status, source_revision, files_total, files_hashed, bytes_total, bytes_done, bytes_to_verify, bytes_verified, created_at, updated_at]
       properties:
         id:
           type: string
@@ -1139,16 +1237,31 @@ components:
           description: İndirmenin oluşturulduğu andaki katalog revizyonu
         files_total:
           type: integer
+        files_hashed:
+          type: integer
+          description: SHA-256 özeti katalogda olan dosya sayısı (ötekiler yalnızca boyutla denetlenir)
         bytes_total:
           type: integer
           format: int64
         bytes_done:
           type: integer
           format: int64
+        bytes_to_verify:
+          type: integer
+          format: int64
+          description: SHA-256 ile doğrulanacak dosyaların toplam boyutu
+        bytes_verified:
+          type: integer
+          format: int64
+          description: Doğrulama sırasında okunan bayt
+        verified_at:
+          type: string
+          format: date-time
+          description: SHA-256 doğrulamasının geçtiği an
         speed_bps:
           type: integer
           format: int64
-          description: Yalnızca iniyorken; yumuşatılmış bayt/sn
+          description: Yalnızca iniyor ya da doğrulanıyorken; yumuşatılmış bayt/sn
         current_file:
           type: string
         error:

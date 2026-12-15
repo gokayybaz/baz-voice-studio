@@ -12,10 +12,30 @@ import (
 	"github.com/google/uuid"
 )
 
+const beginVerification = `-- name: BeginVerification :one
+UPDATE model_downloads
+SET status = 'verifying', bytes_done = bytes_total, bytes_verified = 0, speed_bps = NULL, current_file = NULL
+WHERE id = $1 AND attempt = $2 AND status = 'downloading'
+RETURNING id
+`
+
+type BeginVerificationParams struct {
+	ID      uuid.UUID `json:"id"`
+	Attempt int32     `json:"attempt"`
+}
+
+// Bütün baytlar indi; SHA-256 doğrulaması başlıyor.
+func (q *Queries) BeginVerification(ctx context.Context, arg BeginVerificationParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, beginVerification, arg.ID, arg.Attempt)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const cancelDownload = `-- name: CancelDownload :one
 UPDATE model_downloads
 SET status = 'cancelled', speed_bps = NULL, current_file = NULL, finished_at = now()
-WHERE id = $1 AND status IN ('pending', 'downloading', 'paused', 'failed')
+WHERE id = $1 AND status IN ('pending', 'downloading', 'verifying', 'paused', 'failed')
 RETURNING storage_dir
 `
 
@@ -29,18 +49,20 @@ func (q *Queries) CancelDownload(ctx context.Context, id uuid.UUID) (string, err
 const completeDownload = `-- name: CompleteDownload :one
 UPDATE model_downloads
 SET status = 'completed', bytes_done = bytes_total, speed_bps = NULL, current_file = NULL,
-    error = NULL, finished_at = now()
-WHERE id = $1 AND attempt = $2 AND status = 'downloading'
+    error = NULL, finished_at = now(), verified_at = now(), bytes_verified = $1
+WHERE id = $2 AND attempt = $3 AND status = 'verifying'
 RETURNING id
 `
 
 type CompleteDownloadParams struct {
-	ID      uuid.UUID `json:"id"`
-	Attempt int32     `json:"attempt"`
+	BytesVerified int64     `json:"bytes_verified"`
+	ID            uuid.UUID `json:"id"`
+	Attempt       int32     `json:"attempt"`
 }
 
+// Doğrulama geçti.
 func (q *Queries) CompleteDownload(ctx context.Context, arg CompleteDownloadParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, completeDownload, arg.ID, arg.Attempt)
+	row := q.db.QueryRow(ctx, completeDownload, arg.BytesVerified, arg.ID, arg.Attempt)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -95,28 +117,54 @@ func (q *Queries) DeleteDownload(ctx context.Context, id uuid.UUID) (string, err
 	return storage_dir, err
 }
 
+const downloadLicenseAccepted = `-- name: DownloadLicenseAccepted :one
+SELECT EXISTS (
+    SELECT 1
+    FROM model_downloads d
+    JOIN model_versions v ON v.id = d.model_version_id
+    JOIN models m ON m.id = v.model_id
+    JOIN model_license_acceptances a ON a.model_id = m.id AND a.license_id = m.license_id
+    WHERE d.id = $1
+)
+`
+
+// İndirmenin modelinin güncel lisansı kabul edilmiş mi (devam ettirmeden önce).
+func (q *Queries) DownloadLicenseAccepted(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, downloadLicenseAccepted, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const failDownload = `-- name: FailDownload :one
 UPDATE model_downloads
-SET status = 'failed', speed_bps = NULL, error = $1
-WHERE id = $2 AND attempt = $3 AND status IN ('pending', 'downloading')
+SET status = 'failed', speed_bps = NULL, current_file = NULL, error = $1,
+    bytes_done = COALESCE($2::bigint, bytes_done)
+WHERE id = $3 AND attempt = $4 AND status IN ('pending', 'downloading', 'verifying')
 RETURNING id
 `
 
 type FailDownloadParams struct {
-	Error   *string   `json:"error"`
-	ID      uuid.UUID `json:"id"`
-	Attempt int32     `json:"attempt"`
+	Error     *string   `json:"error"`
+	BytesDone *int64    `json:"bytes_done"`
+	ID        uuid.UUID `json:"id"`
+	Attempt   int32     `json:"attempt"`
 }
 
 func (q *Queries) FailDownload(ctx context.Context, arg FailDownloadParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, failDownload, arg.Error, arg.ID, arg.Attempt)
+	row := q.db.QueryRow(ctx, failDownload,
+		arg.Error,
+		arg.BytesDone,
+		arg.ID,
+		arg.Attempt,
+	)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
 }
 
 const getDownload = `-- name: GetDownload :one
-SELECT id, model_version_id, status, attempt, source_repository, source_revision, files, storage_dir, bytes_total, bytes_done, speed_bps, current_file, error, created_at, updated_at, started_at, finished_at, model_key, model_name, version, model_id FROM model_downloads_view
+SELECT id, model_version_id, status, attempt, source_repository, source_revision, files, storage_dir, bytes_total, bytes_done, speed_bps, current_file, error, created_at, updated_at, started_at, finished_at, bytes_verified, verified_at, model_key, model_name, version, model_id FROM model_downloads_view
 WHERE id = $1
 `
 
@@ -141,6 +189,8 @@ func (q *Queries) GetDownload(ctx context.Context, id uuid.UUID) (ModelDownloads
 		&i.UpdatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.BytesVerified,
+		&i.VerifiedAt,
 		&i.ModelKey,
 		&i.ModelName,
 		&i.Version,
@@ -150,7 +200,11 @@ func (q *Queries) GetDownload(ctx context.Context, id uuid.UUID) (ModelDownloads
 }
 
 const getDownloadTarget = `-- name: GetDownloadTarget :one
-SELECT v.id, v.version, v.source_repository, v.source_revision, v.files, v.download_size_bytes
+SELECT v.id, v.version, v.source_repository, v.source_revision, v.files, v.download_size_bytes,
+       EXISTS (
+           SELECT 1 FROM model_license_acceptances a
+           WHERE a.model_id = m.id AND a.license_id = m.license_id
+       ) AS license_accepted
 FROM model_versions v
 JOIN models m ON m.id = v.model_id
 WHERE m.model_key = $1 AND v.version = $2
@@ -169,9 +223,10 @@ type GetDownloadTargetRow struct {
 	SourceRevision    string          `json:"source_revision"`
 	Files             json.RawMessage `json:"files"`
 	DownloadSizeBytes int64           `json:"download_size_bytes"`
+	LicenseAccepted   bool            `json:"license_accepted"`
 }
 
-// İndirilecek sürüm: etkin bir modelin etkin sürümü.
+// İndirilecek sürüm: etkin bir modelin etkin sürümü; modelin güncel lisansı kabul edilmiş mi.
 func (q *Queries) GetDownloadTarget(ctx context.Context, arg GetDownloadTargetParams) (GetDownloadTargetRow, error) {
 	row := q.db.QueryRow(ctx, getDownloadTarget, arg.ModelKey, arg.Version)
 	var i GetDownloadTargetRow
@@ -182,12 +237,13 @@ func (q *Queries) GetDownloadTarget(ctx context.Context, arg GetDownloadTargetPa
 		&i.SourceRevision,
 		&i.Files,
 		&i.DownloadSizeBytes,
+		&i.LicenseAccepted,
 	)
 	return i, err
 }
 
 const listDownloads = `-- name: ListDownloads :many
-SELECT id, model_version_id, status, attempt, source_repository, source_revision, files, storage_dir, bytes_total, bytes_done, speed_bps, current_file, error, created_at, updated_at, started_at, finished_at, model_key, model_name, version, model_id FROM model_downloads_view
+SELECT id, model_version_id, status, attempt, source_repository, source_revision, files, storage_dir, bytes_total, bytes_done, speed_bps, current_file, error, created_at, updated_at, started_at, finished_at, bytes_verified, verified_at, model_key, model_name, version, model_id FROM model_downloads_view
 WHERE $1::boolean OR status <> 'cancelled'
 ORDER BY created_at DESC
 LIMIT 200
@@ -221,6 +277,8 @@ func (q *Queries) ListDownloads(ctx context.Context, includeCancelled bool) ([]M
 			&i.UpdatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.BytesVerified,
+			&i.VerifiedAt,
 			&i.ModelKey,
 			&i.ModelName,
 			&i.Version,
@@ -237,7 +295,7 @@ func (q *Queries) ListDownloads(ctx context.Context, includeCancelled bool) ([]M
 }
 
 const listDownloadsForModel = `-- name: ListDownloadsForModel :many
-SELECT id, model_version_id, status, attempt, source_repository, source_revision, files, storage_dir, bytes_total, bytes_done, speed_bps, current_file, error, created_at, updated_at, started_at, finished_at, model_key, model_name, version, model_id FROM model_downloads_view
+SELECT id, model_version_id, status, attempt, source_repository, source_revision, files, storage_dir, bytes_total, bytes_done, speed_bps, current_file, error, created_at, updated_at, started_at, finished_at, bytes_verified, verified_at, model_key, model_name, version, model_id FROM model_downloads_view
 WHERE model_id = $1 AND status <> 'cancelled'
 `
 
@@ -269,6 +327,8 @@ func (q *Queries) ListDownloadsForModel(ctx context.Context, modelID uuid.UUID) 
 			&i.UpdatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.BytesVerified,
+			&i.VerifiedAt,
 			&i.ModelKey,
 			&i.ModelName,
 			&i.Version,
@@ -317,7 +377,7 @@ func (q *Queries) ListPendingDownloads(ctx context.Context) ([]ListPendingDownlo
 const pauseDownload = `-- name: PauseDownload :one
 UPDATE model_downloads
 SET status = 'paused', speed_bps = NULL
-WHERE id = $1 AND status IN ('pending', 'downloading')
+WHERE id = $1 AND status IN ('pending', 'downloading', 'verifying')
 RETURNING id
 `
 
@@ -331,7 +391,7 @@ func (q *Queries) PauseDownload(ctx context.Context, id uuid.UUID) (uuid.UUID, e
 const pauseOrphanedDownloads = `-- name: PauseOrphanedDownloads :many
 UPDATE model_downloads
 SET status = 'paused', speed_bps = NULL, error = $1
-WHERE status = 'downloading' AND updated_at < now() - make_interval(secs => $2::double precision)
+WHERE status IN ('downloading', 'verifying') AND updated_at < now() - make_interval(secs => $2::double precision)
 RETURNING id
 `
 
@@ -397,9 +457,9 @@ func (q *Queries) ResumeDownload(ctx context.Context, id uuid.UUID) (int32, erro
 
 const startDownload = `-- name: StartDownload :one
 UPDATE model_downloads
-SET status = 'downloading', error = NULL, speed_bps = NULL,
+SET status = 'downloading', error = NULL, speed_bps = NULL, bytes_verified = 0,
     started_at = COALESCE(started_at, now())
-WHERE id = $1 AND attempt = $2 AND status IN ('pending', 'downloading')
+WHERE id = $1 AND attempt = $2 AND status IN ('pending', 'downloading', 'verifying')
 RETURNING id
 `
 
@@ -409,7 +469,8 @@ type StartDownloadParams struct {
 }
 
 // Görev işlenmeye başladı. Yalnızca bekleyen ya da (yeniden kuyruğa alınmış)
-// süren indirme başlar; duraklatılmış/iptal edilmiş olan başlamaz.
+// süren/doğrulanan indirme başlar; duraklatılmış/iptal edilmiş olan başlamaz.
+// Yeniden başlayan doğrulama baştan yapılır.
 func (q *Queries) StartDownload(ctx context.Context, arg StartDownloadParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, startDownload, arg.ID, arg.Attempt)
 	var id uuid.UUID
@@ -419,29 +480,51 @@ func (q *Queries) StartDownload(ctx context.Context, arg StartDownloadParams) (u
 
 const updateDownloadProgress = `-- name: UpdateDownloadProgress :one
 UPDATE model_downloads
-SET bytes_done = $1, speed_bps = $2, current_file = $3
-WHERE id = $4 AND attempt = $5 AND status = 'downloading'
+SET bytes_done = CASE WHEN status = 'downloading' THEN $1::bigint ELSE bytes_done END,
+    bytes_verified = CASE WHEN status = 'verifying' THEN $1::bigint ELSE bytes_verified END,
+    speed_bps = $2, current_file = $3
+WHERE id = $4 AND attempt = $5 AND status = $6::text
 RETURNING status
 `
 
 type UpdateDownloadProgressParams struct {
-	BytesDone   int64     `json:"bytes_done"`
+	Bytes       int64     `json:"bytes"`
 	SpeedBps    *int64    `json:"speed_bps"`
 	CurrentFile *string   `json:"current_file"`
 	ID          uuid.UUID `json:"id"`
 	Attempt     int32     `json:"attempt"`
+	Status      string    `json:"status"`
 }
 
-// İlerleme kaydı; satır dönmezse indirme bu arada duraklatıldı ya da iptal edildi.
+// İlerleme kaydı. İnerken bytes_done, doğrulanırken bytes_verified yazılır.
+// Satır dönmezse indirme bu arada duraklatıldı ya da iptal edildi.
 func (q *Queries) UpdateDownloadProgress(ctx context.Context, arg UpdateDownloadProgressParams) (string, error) {
 	row := q.db.QueryRow(ctx, updateDownloadProgress,
-		arg.BytesDone,
+		arg.Bytes,
 		arg.SpeedBps,
 		arg.CurrentFile,
 		arg.ID,
 		arg.Attempt,
+		arg.Status,
 	)
 	var status string
 	err := row.Scan(&status)
 	return status, err
+}
+
+const verifyDownloadAgain = `-- name: VerifyDownloadAgain :one
+UPDATE model_downloads
+SET status = 'pending', attempt = attempt + 1, error = NULL, finished_at = NULL,
+    verified_at = NULL, bytes_verified = 0
+WHERE id = $1 AND status = 'completed'
+RETURNING attempt
+`
+
+// Tamamlanmış indirmenin dosyaları yeniden okunup doğrulanır (02.05'ten kalan
+// doğrulanmamış indirmeler ya da diskteki dosyalardan şüphe). Eksik dosya yeniden iner.
+func (q *Queries) VerifyDownloadAgain(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, verifyDownloadAgain, id)
+	var attempt int32
+	err := row.Scan(&attempt)
+	return attempt, err
 }

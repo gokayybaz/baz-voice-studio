@@ -258,3 +258,18 @@ Biçim: Bağlam → Karar → Sonuçlar. Kararlar yalnızca yeni bir ADR ile de�
   - **Canlı durum:** Her değişiklik `model.download.updated` olayıyla (`data`: `ModelDownload`) SSE akışına gider; arayüz ayrıntı önbelleğini günceller, eski olay yenisinin üzerine yazmaz.
   - **Doğrulama ayrı:** "İndirildi" yalnızca bütün baytların indiği ve boyutların uyuştuğu anlamına gelir. SHA-256 doğrulaması, lisans onayı ve kuruluma taşıma 02.06'dadır; arayüz bunu açıkça yazar.
 - **Sonuç:** Whisper large-v3-turbo gerçek Hub'dan ortada duraklatılıp devam ettirilerek indi; `model.safetensors`'ın SHA-256'sı katalogla birebir uyuştu (2026-12-15).
+
+## ADR-029 — İndirme bütünlüğü (SHA-256) ve lisans onayı
+
+- **Bağlam:** 02.05'te "indirildi" yalnızca boyutların tuttuğunu söylüyordu; ağda ya da diskte bozulan bayt fark edilmezdi. Katalogdaki modellerin lisansları farklı (MIT, ticari kullanıma kapalı CPML); kullanıcı lisansı görmeden gigabaytlarca model indirebiliyordu.
+- **Karar — doğrulama:**
+  - Bütün baytlar inince indirme `verifying` durumuna geçer; SHA-256'sı katalogda olan her dosya okunup özeti karşılaştırılır (katalog 10 MiB'tan büyük her dosya için özet ister, ADR-024; küçük dosyalar boyutla denetlenir). "Tamamlandı" artık doğrulanmış demektir (`verified_at`).
+  - Özet uyuşmazsa dosya silinir ve indirme nedeniyle birlikte başarısız olur; "Yeniden dene" yalnızca silinen dosyayı yeniden indirip doğrulamayı tekrarlar. Otomatik yeniden indirme yok: aynı özet farkı büyük olasılıkla katalog hatasıdır, sessizce tekrar indirmek bant genişliği harcar.
+  - Doğrulama aynı görevin içinde, aynı dizin kilidiyle yapılır; ilerleme (`bytes_verified`) ve duraklatma/iptal inmeyle aynı koşullu yazımla çalışır. Durum geçişi ile ilerleme yazımı arasında yarış olmasın diye geçiş ve yazım aynı kilidi tutar. Yarıda kalan doğrulama (kapanış, çökme) baştan yapılır.
+  - 02.05'te doğrulamadan tamamlanmış indirmeler "doğrulanmadı" olarak gösterilir; `POST /downloads/{id}/verify` dosyaları yeniden okur (eksik dosya önce yeniden iner).
+  - Özeti indirme sırasında hesaplamak yerine ayrı okuma: kaldığı yerden devam eden indirmede yarım dosyanın özeti yeniden okunmadan sürdürülemez; ayrı adım basit ve diskten okuma hızlı (Apple silicon'da 1,6 GB bir saniyenin altında).
+- **Karar — lisans onayı:**
+  - İndirme başlatmak ve devam ettirmek, modelin katalogdaki güncel lisansının kabulünü ister; yoksa 409 `LICENSE_NOT_ACCEPTED`. Lisans türünden bağımsız (MIT dahil): kullanıcı her modelin lisansını en az bir kez görür.
+  - Kabul model başına ve lisans kimliğine bağlı (`model_license_acceptances`): katalogdaki lisans değişirse eski kabul geçmez. Kabul edildiği andaki lisans adı ve adresi saklanır. Geri alınabilir; süren indirme durmaz, yeni indirme ve devam yeniden sorar. Doğrulama kabul istemez (yeni bir şey indirmez).
+  - Arayüzde onay penceresi lisans adını, ticari kullanım durumunu (kapalı ya da belirsizse uyarıyla), lisans metninin bağlantısını ve işaretlenmeden onaylanamayan bir kutuyu gösterir; "Kabul et ve indir" kabulü kaydedip indirmeyi başlatır.
+- **Sonuç:** Whisper'ın 02.05'te inen dosyaları arayüzden yeniden doğrulandı (1,6 GB, bir saniyenin altında); XTTS-v2 lisans onayıyla indirilip 4 dosyanın SHA-256'sı gerçek veriyle doğrulandı (2026-12-15).

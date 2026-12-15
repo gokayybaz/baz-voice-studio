@@ -1,6 +1,10 @@
 -- name: GetDownloadTarget :one
--- İndirilecek sürüm: etkin bir modelin etkin sürümü.
-SELECT v.id, v.version, v.source_repository, v.source_revision, v.files, v.download_size_bytes
+-- İndirilecek sürüm: etkin bir modelin etkin sürümü; modelin güncel lisansı kabul edilmiş mi.
+SELECT v.id, v.version, v.source_repository, v.source_revision, v.files, v.download_size_bytes,
+       EXISTS (
+           SELECT 1 FROM model_license_acceptances a
+           WHERE a.model_id = m.id AND a.license_id = m.license_id
+       ) AS license_accepted
 FROM model_versions v
 JOIN models m ON m.id = v.model_id
 WHERE m.model_key = sqlc.arg(model_key) AND v.version = sqlc.arg(version)
@@ -33,19 +37,30 @@ WHERE model_id = sqlc.arg(model_id) AND status <> 'cancelled';
 
 -- name: StartDownload :one
 -- Görev işlenmeye başladı. Yalnızca bekleyen ya da (yeniden kuyruğa alınmış)
--- süren indirme başlar; duraklatılmış/iptal edilmiş olan başlamaz.
+-- süren/doğrulanan indirme başlar; duraklatılmış/iptal edilmiş olan başlamaz.
+-- Yeniden başlayan doğrulama baştan yapılır.
 UPDATE model_downloads
-SET status = 'downloading', error = NULL, speed_bps = NULL,
+SET status = 'downloading', error = NULL, speed_bps = NULL, bytes_verified = 0,
     started_at = COALESCE(started_at, now())
-WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status IN ('pending', 'downloading')
+WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status IN ('pending', 'downloading', 'verifying')
 RETURNING id;
 
 -- name: UpdateDownloadProgress :one
--- İlerleme kaydı; satır dönmezse indirme bu arada duraklatıldı ya da iptal edildi.
+-- İlerleme kaydı. İnerken bytes_done, doğrulanırken bytes_verified yazılır.
+-- Satır dönmezse indirme bu arada duraklatıldı ya da iptal edildi.
 UPDATE model_downloads
-SET bytes_done = sqlc.arg(bytes_done), speed_bps = sqlc.narg(speed_bps), current_file = sqlc.narg(current_file)
-WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status = 'downloading'
+SET bytes_done = CASE WHEN status = 'downloading' THEN sqlc.arg(bytes)::bigint ELSE bytes_done END,
+    bytes_verified = CASE WHEN status = 'verifying' THEN sqlc.arg(bytes)::bigint ELSE bytes_verified END,
+    speed_bps = sqlc.narg(speed_bps), current_file = sqlc.narg(current_file)
+WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status = sqlc.arg(status)::text
 RETURNING status;
+
+-- name: BeginVerification :one
+-- Bütün baytlar indi; SHA-256 doğrulaması başlıyor.
+UPDATE model_downloads
+SET status = 'verifying', bytes_done = bytes_total, bytes_verified = 0, speed_bps = NULL, current_file = NULL
+WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status = 'downloading'
+RETURNING id;
 
 -- name: RecordPausedProgress :exec
 -- Duraklatılan denemenin son baytları: worker durduğunda diskteki değeri yazar.
@@ -54,22 +69,24 @@ SET bytes_done = sqlc.arg(bytes_done)
 WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status = 'paused';
 
 -- name: CompleteDownload :one
+-- Doğrulama geçti.
 UPDATE model_downloads
 SET status = 'completed', bytes_done = bytes_total, speed_bps = NULL, current_file = NULL,
-    error = NULL, finished_at = now()
-WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status = 'downloading'
+    error = NULL, finished_at = now(), verified_at = now(), bytes_verified = sqlc.arg(bytes_verified)
+WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status = 'verifying'
 RETURNING id;
 
 -- name: FailDownload :one
 UPDATE model_downloads
-SET status = 'failed', speed_bps = NULL, error = sqlc.arg(error)
-WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status IN ('pending', 'downloading')
+SET status = 'failed', speed_bps = NULL, current_file = NULL, error = sqlc.arg(error),
+    bytes_done = COALESCE(sqlc.narg(bytes_done)::bigint, bytes_done)
+WHERE id = sqlc.arg(id) AND attempt = sqlc.arg(attempt) AND status IN ('pending', 'downloading', 'verifying')
 RETURNING id;
 
 -- name: PauseDownload :one
 UPDATE model_downloads
 SET status = 'paused', speed_bps = NULL
-WHERE id = sqlc.arg(id) AND status IN ('pending', 'downloading')
+WHERE id = sqlc.arg(id) AND status IN ('pending', 'downloading', 'verifying')
 RETURNING id;
 
 -- name: ResumeDownload :one
@@ -79,10 +96,30 @@ SET status = 'pending', attempt = attempt + 1, error = NULL, speed_bps = NULL
 WHERE id = sqlc.arg(id) AND status IN ('paused', 'failed')
 RETURNING attempt;
 
+-- name: VerifyDownloadAgain :one
+-- Tamamlanmış indirmenin dosyaları yeniden okunup doğrulanır (02.05'ten kalan
+-- doğrulanmamış indirmeler ya da diskteki dosyalardan şüphe). Eksik dosya yeniden iner.
+UPDATE model_downloads
+SET status = 'pending', attempt = attempt + 1, error = NULL, finished_at = NULL,
+    verified_at = NULL, bytes_verified = 0
+WHERE id = sqlc.arg(id) AND status = 'completed'
+RETURNING attempt;
+
+-- name: DownloadLicenseAccepted :one
+-- İndirmenin modelinin güncel lisansı kabul edilmiş mi (devam ettirmeden önce).
+SELECT EXISTS (
+    SELECT 1
+    FROM model_downloads d
+    JOIN model_versions v ON v.id = d.model_version_id
+    JOIN models m ON m.id = v.model_id
+    JOIN model_license_acceptances a ON a.model_id = m.id AND a.license_id = m.license_id
+    WHERE d.id = sqlc.arg(id)
+);
+
 -- name: CancelDownload :one
 UPDATE model_downloads
 SET status = 'cancelled', speed_bps = NULL, current_file = NULL, finished_at = now()
-WHERE id = sqlc.arg(id) AND status IN ('pending', 'downloading', 'paused', 'failed')
+WHERE id = sqlc.arg(id) AND status IN ('pending', 'downloading', 'verifying', 'paused', 'failed')
 RETURNING storage_dir;
 
 -- name: DeleteDownload :one
@@ -96,7 +133,7 @@ RETURNING storage_dir;
 -- kalmıştır (süreç çöktü, kuyruk kaybedildi). Duraklatılır; kullanıcı devam ettirir.
 UPDATE model_downloads
 SET status = 'paused', speed_bps = NULL, error = sqlc.arg(error)
-WHERE status = 'downloading' AND updated_at < now() - make_interval(secs => sqlc.arg(stale_after_seconds)::double precision)
+WHERE status IN ('downloading', 'verifying') AND updated_at < now() - make_interval(secs => sqlc.arg(stale_after_seconds)::double precision)
 RETURNING id;
 
 -- name: ListPendingDownloads :many

@@ -3,10 +3,13 @@ package download
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -74,7 +77,9 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-// seed inserts an active model with one version whose files the fake Hub serves.
+// seed inserts an active model with one version whose files the fake Hub
+// serves, and accepts the model's license. Every file but config.json carries
+// its SHA-256 (config.json is checked by size only, like small catalog files).
 func (e *env) seed(key, version string, sizes map[string]int) map[string][]byte {
 	e.t.Helper()
 	repo := "org/" + key
@@ -82,7 +87,12 @@ func (e *env) seed(key, version string, sizes map[string]int) map[string][]byte 
 	contents := map[string][]byte{}
 	for path, size := range sizes {
 		contents[path] = e.hub.add(repo, testRev, path, size)
-		files = append(files, File{Path: path, SizeBytes: int64(size)})
+		f := File{Path: path, SizeBytes: int64(size)}
+		if path != "config.json" {
+			sum := sha256.Sum256(contents[path])
+			f.SHA256 = hex.EncodeToString(sum[:])
+		}
+		files = append(files, f)
 	}
 	filesJSON, _ := json.Marshal(files)
 	var total int64
@@ -109,7 +119,24 @@ func (e *env) seed(key, version string, sizes map[string]int) map[string][]byte 
 	if err != nil {
 		e.t.Fatal(err)
 	}
+	if _, err := e.q.AcceptLicense(ctx, key); err != nil {
+		e.t.Fatal(err)
+	}
 	return contents
+}
+
+// setCatalogSHA changes one file's digest in the catalog version.
+func (e *env) setCatalogSHA(key, version, path, sha string) {
+	e.t.Helper()
+	_, err := e.pool.Exec(context.Background(), `
+		UPDATE model_versions v
+		SET files = (SELECT jsonb_agg(CASE WHEN f->>'path' = $3 THEN jsonb_set(f, '{sha256}', to_jsonb($4::text)) ELSE f END)
+		             FROM jsonb_array_elements(v.files) f)
+		FROM models m
+		WHERE m.id = v.model_id AND m.model_key = $1 AND v.version = $2`, key, version, path, sha)
+	if err != nil {
+		e.t.Fatal(err)
+	}
 }
 
 func (e *env) get(id uuid.UUID) dbgen.ModelDownloadsView {
@@ -183,7 +210,8 @@ func TestDownloadCompletesAndCanBeDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	d = e.get(d.ID)
-	if d.Status != StatusCompleted || d.BytesDone != d.BytesTotal || !d.FinishedAt.Valid || d.Error != nil {
+	if d.Status != StatusCompleted || d.BytesDone != d.BytesTotal || !d.FinishedAt.Valid || d.Error != nil ||
+		!d.VerifiedAt.Valid || d.BytesVerified != 200_000 {
 		t.Fatalf("tamamlanan indirme: %+v", d)
 	}
 	for path, want := range contents {
@@ -191,7 +219,8 @@ func TestDownloadCompletesAndCanBeDeleted(t *testing.T) {
 			t.Fatalf("%s içeriği farklı", path)
 		}
 	}
-	if api := ToAPI(d); api.FilesTotal != 2 || api.SpeedBps != nil || api.FinishedAt == nil || api.ModelKey != "model-a" {
+	if api := ToAPI(d); api.FilesTotal != 2 || api.FilesHashed != 1 || api.BytesToVerify != 200_000 ||
+		api.VerifiedAt == nil || api.SpeedBps != nil || api.FinishedAt == nil || api.ModelKey != "model-a" {
 		t.Fatalf("API biçimi: %+v", api)
 	}
 	if n, _ := e.notes.Load(d.ID); n == nil || n.(*atomic.Int64).Load() < 2 {
@@ -204,6 +233,9 @@ func TestDownloadCompletesAndCanBeDeleted(t *testing.T) {
 	}
 	if _, err := e.svc.Cancel(ctx, d.ID); !errors.Is(err, ErrInvalidState) {
 		t.Fatalf("tamamlanmışı iptal: %v", err)
+	}
+	if _, err := e.svc.Resume(ctx, d.ID); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("tamamlanmışı devam ettir: %v", err)
 	}
 	dir := e.path(d, "config.json")
 	if err := e.svc.Delete(ctx, d.ID); err != nil {
@@ -407,7 +439,8 @@ func TestRecoverPausesOrphansAndRequeuesPending(t *testing.T) {
 	e.seed("model-i", "v1", map[string]int{"model.bin": 100})
 	orphan, _ := e.svc.Start(ctx, "model-h", "v1")
 	pending, _ := e.svc.Start(ctx, "model-i", "v1")
-	if _, err := e.pool.Exec(ctx, `UPDATE model_downloads SET status = 'downloading', started_at = now() WHERE id = $1`, orphan.ID); err != nil {
+	// Doğrulama adımında kalan da sahipsiz sayılır.
+	if _, err := e.pool.Exec(ctx, `UPDATE model_downloads SET status = 'verifying', started_at = now() WHERE id = $1`, orphan.ID); err != nil {
 		t.Fatal(err)
 	}
 	// Taze bir "süren" indirme dokunulmaz.
@@ -415,7 +448,7 @@ func TestRecoverPausesOrphansAndRequeuesPending(t *testing.T) {
 	if err := Recover(ctx, e.q, q, testLogger()); err != nil {
 		t.Fatal(err)
 	}
-	if e.get(orphan.ID).Status != StatusDownloading {
+	if e.get(orphan.ID).Status != StatusVerifying {
 		t.Fatal("canlı olabilecek indirme duraklatıldı")
 	}
 	if _, err := e.pool.Exec(ctx, `ALTER TABLE model_downloads DISABLE TRIGGER model_downloads_set_updated_at;
@@ -433,5 +466,207 @@ func TestRecoverPausesOrphansAndRequeuesPending(t *testing.T) {
 	}
 	if len(q.calls) != 1 || q.calls[0][0] != pending.ID {
 		t.Fatalf("yeniden kuyruğa alınan: %v", q.calls)
+	}
+}
+
+func TestVerifyAgainDetectsCorruptionAndResumeRepairs(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	contents := e.seed("model-v", "v1", map[string]int{"config.json": 300, "model.bin": 100_000, "extra.bin": 50_000})
+	d, _ := e.svc.Start(ctx, "model-v", "v1")
+	if err := e.runner.Run(ctx, d.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if !e.get(d.ID).VerifiedAt.Valid {
+		t.Fatal("doğrulanmadı")
+	}
+	if _, err := e.svc.Verify(ctx, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("olmayan: %v", err)
+	}
+
+	// Diskteki dosya bozulur (boyutu aynı): yeniden doğrulama yakalar ve dosyayı siler.
+	bad := bytes.Clone(contents["model.bin"])
+	bad[50_000] ^= 0xff
+	if err := os.WriteFile(e.path(d, "model.bin"), bad, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.Verify(ctx, d.ID)
+	if err != nil || v.Status != StatusPending || v.Attempt != 2 || v.VerifiedAt.Valid || v.FinishedAt.Valid {
+		t.Fatalf("yeniden doğrula: %+v %v", v, err)
+	}
+	if _, err := e.svc.Verify(ctx, d.ID); !errors.Is(err, ErrInvalidState) {
+		t.Fatalf("tamamlanmamışı doğrula: %v", err)
+	}
+	before := len(e.hub.requests())
+	if err := e.runner.Run(ctx, d.ID, 2); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.hub.requests()) - before; n != 0 {
+		t.Fatalf("doğrulama dosya indirdi: %d istek", n)
+	}
+	failed := e.get(d.ID)
+	if failed.Status != StatusFailed || failed.Error == nil || !bytes.Contains([]byte(*failed.Error), []byte("model.bin: SHA-256")) ||
+		failed.BytesDone != 50_300 {
+		t.Fatalf("bozuk dosya: %+v", failed)
+	}
+	if _, err := os.Stat(e.path(d, "model.bin")); !os.IsNotExist(err) {
+		t.Fatal("uyuşmayan dosya silinmedi")
+	}
+
+	// Devam: yalnızca silinen dosya yeniden iner, doğrulama geçer.
+	if _, err := e.svc.Resume(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	before = len(e.hub.requests())
+	if err := e.runner.Run(ctx, d.ID, 3); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.hub.requests()) - before; n != 1 {
+		t.Fatalf("onarım %d istek yaptı", n)
+	}
+	fixed := e.get(d.ID)
+	if fixed.Status != StatusCompleted || !fixed.VerifiedAt.Valid || fixed.BytesVerified != 150_000 {
+		t.Fatalf("onarılan: %+v", fixed)
+	}
+	if got, _ := os.ReadFile(e.path(d, "model.bin")); !bytes.Equal(got, contents["model.bin"]) {
+		t.Fatal("onarılan dosya bozuk")
+	}
+}
+
+func TestCatalogDigestMismatchFails(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.seed("model-w", "v1", map[string]int{"model.bin": 10_000})
+	e.setCatalogSHA("model-w", "v1", "model.bin", strings.Repeat("0", 64))
+	d, _ := e.svc.Start(ctx, "model-w", "v1")
+	if err := e.runner.Run(ctx, d.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	got := e.get(d.ID)
+	if got.Status != StatusFailed || got.Error == nil || !strings.Contains(*got.Error, "beklenen 000000000000") ||
+		got.BytesDone != 0 || got.VerifiedAt.Valid {
+		t.Fatalf("katalog özeti farklı: %+v", got)
+	}
+	if len(e.hub.requests()) != 1 {
+		t.Fatalf("kalıcı hata yeniden denendi: %d", len(e.hub.requests()))
+	}
+}
+
+func TestInterruptedVerificationRestarts(t *testing.T) {
+	// Worker doğrularken kapandı: Asynq görevi yeniden verir, satır "verifying"de.
+	e := newEnv(t)
+	ctx := context.Background()
+	e.seed("model-x", "v1", map[string]int{"model.bin": 20_000})
+	d, _ := e.svc.Start(ctx, "model-x", "v1")
+	if _, err := e.pool.Exec(ctx, `UPDATE model_downloads SET status = 'verifying', bytes_verified = 5000 WHERE id = $1`, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.runner.Run(ctx, d.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.get(d.ID); got.Status != StatusCompleted || got.BytesVerified != 20_000 {
+		t.Fatalf("yeniden başlayan doğrulama: %+v", got)
+	}
+}
+
+func TestLicenseMustBeAccepted(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.seed("model-l", "v1", map[string]int{"model.bin": 400_000})
+	if _, err := e.q.RevokeLicense(ctx, "model-l"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Start(ctx, "model-l", "v1"); !errors.Is(err, ErrLicenseNotAccepted) {
+		t.Fatalf("kabulsüz başlatma: %v", err)
+	}
+	if list, _ := e.svc.List(ctx, true); len(list) != 0 {
+		t.Fatalf("kabulsüz başlatma kayıt oluşturdu: %d", len(list))
+	}
+	a, err := e.q.AcceptLicense(ctx, "model-l")
+	if err != nil || a.LicenseID != "MIT" {
+		t.Fatalf("kabul: %+v %v", a, err)
+	}
+	d, err := e.svc.Start(ctx, "model-l", "v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Pause(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Geri alınan kabul: devam ettirilemez, iptal ve duraklatılmış kayıt durur.
+	if _, err := e.q.RevokeLicense(ctx, "model-l"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Resume(ctx, d.ID); !errors.Is(err, ErrLicenseNotAccepted) {
+		t.Fatalf("kabulsüz devam: %v", err)
+	}
+	if _, err := e.svc.Resume(ctx, uuid.New()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("olmayan indirmeyi devam ettir: %v", err)
+	}
+	if got := e.get(d.ID); got.Status != StatusPaused {
+		t.Fatalf("durum: %s", got.Status)
+	}
+	// Katalogdaki lisans değişirse eski kabul geçmez.
+	if _, err := e.q.AcceptLicense(ctx, "model-l"); err != nil {
+		t.Fatal(err)
+	}
+	var modelID uuid.UUID
+	if err := e.pool.QueryRow(ctx, `UPDATE models SET license_id = 'Apache-2.0' WHERE model_key = 'model-l' RETURNING id`).Scan(&modelID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.q.GetLicenseAcceptance(ctx, modelID); err == nil {
+		t.Fatal("değişen lisans için eski kabul döndü")
+	}
+	if _, err := e.svc.Resume(ctx, d.ID); !errors.Is(err, ErrLicenseNotAccepted) {
+		t.Fatalf("lisans değişince devam: %v", err)
+	}
+	// Kaldırılmış modelin lisansı kabul edilemez.
+	if _, err := e.pool.Exec(ctx, `UPDATE models SET catalog_status = 'removed' WHERE id = $1`, modelID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.q.AcceptLicense(ctx, "model-l"); err == nil {
+		t.Fatal("kaldırılmış modelin lisansı kabul edildi")
+	}
+}
+
+func TestPauseDuringVerification(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.seed("model-p", "v1", map[string]int{"model.bin": 300_000})
+	d, _ := e.svc.Start(ctx, "model-p", "v1")
+	release := make(chan struct{})
+	e.runner.beforeVerify = func(string) { <-release }
+
+	wait := e.runAsync(d.ID, 1)
+	verifying := e.waitFor(d.ID, func(d dbgen.ModelDownloadsView) bool {
+		return d.Status == StatusVerifying && d.CurrentFile != nil
+	})
+	if *verifying.CurrentFile != "model.bin" || verifying.BytesDone != verifying.BytesTotal {
+		t.Fatalf("doğrulanan: %+v", verifying)
+	}
+	if _, err := e.svc.Pause(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond) // watcher durumu görür, çalışma bağlamını keser
+	close(release)
+	if err := wait(); err != nil {
+		t.Fatal(err)
+	}
+	paused := e.get(d.ID)
+	// Duraklatılırken doğrulanan bayt sayısı indirilen baytın yerine yazılmaz.
+	if paused.Status != StatusPaused || paused.BytesDone != paused.BytesTotal || paused.VerifiedAt.Valid {
+		t.Fatalf("doğrulamada duraklatılan: %+v", paused)
+	}
+
+	e.runner.beforeVerify = nil
+	if _, err := e.svc.Resume(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	before := len(e.hub.requests())
+	if err := e.runner.Run(ctx, d.ID, 2); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.get(d.ID); got.Status != StatusCompleted || !got.VerifiedAt.Valid || len(e.hub.requests()) != before {
+		t.Fatalf("devam: %+v, %d yeni istek", got, len(e.hub.requests())-before)
 	}
 }

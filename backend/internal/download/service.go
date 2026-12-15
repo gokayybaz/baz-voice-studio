@@ -23,6 +23,9 @@ var (
 	ErrAlreadyExists    = errors.New("bu sürüm için zaten bir indirme var")
 	ErrInvalidState     = errors.New("indirme bu durumdayken bu işlem yapılamaz")
 	ErrQueueUnavailable = errors.New("indirme kuyruğa eklenemedi")
+	// ErrLicenseNotAccepted: the model's current license must be accepted
+	// before a download starts or continues (ADR-029).
+	ErrLicenseNotAccepted = errors.New("modelin lisansı kabul edilmedi")
 )
 
 // Enqueuer schedules a download attempt on the task queue.
@@ -38,6 +41,8 @@ type ServiceStore interface {
 	ListDownloads(ctx context.Context, includeCancelled bool) ([]dbgen.ModelDownloadsView, error)
 	PauseDownload(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	ResumeDownload(ctx context.Context, id uuid.UUID) (int32, error)
+	VerifyDownloadAgain(ctx context.Context, id uuid.UUID) (int32, error)
+	DownloadLicenseAccepted(ctx context.Context, id uuid.UUID) (bool, error)
 	CancelDownload(ctx context.Context, id uuid.UUID) (string, error)
 	DeleteDownload(ctx context.Context, id uuid.UUID) (string, error)
 	FailDownload(ctx context.Context, arg dbgen.FailDownloadParams) (uuid.UUID, error)
@@ -86,6 +91,9 @@ func (s *Service) Start(ctx context.Context, modelKey, version string) (dbgen.Mo
 	if err != nil {
 		return dbgen.ModelDownloadsView{}, err
 	}
+	if !t.LicenseAccepted {
+		return dbgen.ModelDownloadsView{}, ErrLicenseNotAccepted
+	}
 	var files []File
 	if err := json.Unmarshal(t.Files, &files); err != nil {
 		return dbgen.ModelDownloadsView{}, fmt.Errorf("katalogdaki dosya listesi okunamadı: %w", err)
@@ -132,9 +140,35 @@ func (s *Service) Pause(ctx context.Context, id uuid.UUID) (dbgen.ModelDownloads
 	return s.Get(ctx, id)
 }
 
-// Resume queues a paused or failed download again.
+// Resume queues a paused or failed download again. The model's license must
+// still be accepted (it may have been revoked or changed in the catalog).
 func (s *Service) Resume(ctx context.Context, id uuid.UUID) (dbgen.ModelDownloadsView, error) {
+	accepted, err := s.store.DownloadLicenseAccepted(ctx, id)
+	if err != nil {
+		return dbgen.ModelDownloadsView{}, err
+	}
+	if !accepted {
+		if _, gerr := s.Get(ctx, id); gerr != nil {
+			return dbgen.ModelDownloadsView{}, gerr
+		}
+		return dbgen.ModelDownloadsView{}, ErrLicenseNotAccepted
+	}
 	attempt, err := s.store.ResumeDownload(ctx, id)
+	if err != nil {
+		return s.stateError(ctx, id, err)
+	}
+	if err := s.enqueue(ctx, id, attempt); err != nil {
+		return dbgen.ModelDownloadsView{}, err
+	}
+	return s.Get(ctx, id)
+}
+
+// Verify reads a completed download's files again and checks their SHA-256
+// (downloads completed before verification existed, or doubt about the disk).
+// A missing file is downloaded again first. No license check: nothing new is
+// fetched unless a file is gone.
+func (s *Service) Verify(ctx context.Context, id uuid.UUID) (dbgen.ModelDownloadsView, error) {
+	attempt, err := s.store.VerifyDownloadAgain(ctx, id)
 	if err != nil {
 		return s.stateError(ctx, id, err)
 	}
@@ -214,13 +248,24 @@ func ToAPI(d dbgen.ModelDownloadsView) apigen.ModelDownload {
 		FilesTotal:     len(files),
 		BytesTotal:     d.BytesTotal,
 		BytesDone:      d.BytesDone,
+		BytesVerified:  d.BytesVerified,
 		Error:          d.Error,
 		CreatedAt:      d.CreatedAt,
 		UpdatedAt:      d.UpdatedAt,
 	}
-	if d.Status == StatusDownloading {
+	for _, f := range files {
+		if f.SHA256 != "" {
+			out.FilesHashed++
+			out.BytesToVerify += f.SizeBytes
+		}
+	}
+	switch d.Status {
+	case StatusDownloading, StatusVerifying:
 		out.SpeedBps = d.SpeedBps
 		out.CurrentFile = d.CurrentFile
+	}
+	if d.VerifiedAt.Valid {
+		out.VerifiedAt = &d.VerifiedAt.Time
 	}
 	if d.StartedAt.Valid {
 		out.StartedAt = &d.StartedAt.Time

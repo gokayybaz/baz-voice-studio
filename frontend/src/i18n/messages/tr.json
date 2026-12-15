@@ -432,7 +432,7 @@
     },
     "download": {
       "title": "İndirme",
-      "explain": "Katalogdaki dosyalar, sabit revizyonda Hugging Face'ten veri dizinine indirilir. Bağlantı koparsa kaldığı yerden devam eder. Dosya özetleri (SHA-256) henüz doğrulanmıyor.",
+      "explain": "Katalogdaki dosyalar, sabit revizyonda Hugging Face'ten veri dizinine indirilir. Bağlantı koparsa kaldığı yerden devam eder. İnince dosya özetleri (SHA-256) katalogla karşılaştırılır.",
       "start": "İndir ({size})",
       "pause": "Duraklat",
       "resume": "Devam et",
@@ -458,18 +458,47 @@
         "pending": "Sırada",
         "downloading": "İniyor",
         "paused": "Duraklatıldı",
-        "completed": "İndirildi",
+        "completed": "Doğrulandı",
         "failed": "Başarısız",
-        "cancelled": "İptal edildi"
+        "cancelled": "İptal edildi",
+        "verifying": "Doğrulanıyor",
+        "unverified": "Doğrulanmadı"
       },
       "help": {
         "pending": "İndirme kuyrukta; görev işleyicisi birazdan başlatacak.",
         "downloading": "Dosyalar indiriliyor. Duraklatırsanız indirilen baytlar korunur.",
         "paused": "İndirilen baytlar korunuyor; devam ettirince kaldığı yerden sürer.",
-        "completed": "Bütün dosyalar indi ve boyutları katalogla uyuşuyor. SHA-256 doğrulaması ve kurulum henüz yapılmadı.",
-        "failed": "İndirme durdu. İndirilen baytlar korunuyor; yeniden denerseniz kaldığı yerden sürer.",
-        "cancelled": "İndirme iptal edildi; dosyalar silindi."
-      }
+        "completed": "Dosyalar indi; boyutları ve SHA-256 özetleri katalogla uyuşuyor. Kurulum henüz yapılmadı.",
+        "failed": "İndirme durdu. Sağlam dosyalar korunuyor; yeniden denerseniz kaldığı yerden sürer.",
+        "cancelled": "İndirme iptal edildi; dosyalar silindi.",
+        "verifying": "Bütün baytlar indi; dosyalar okunup SHA-256 özetleri katalogla karşılaştırılıyor.",
+        "unverified": "Dosyalar doğrulama eklenmeden önce indi: boyutları uyuşuyor ama SHA-256 özetleri karşılaştırılmadı. Kurmadan önce doğrulayın."
+      },
+      "verifyLabel": "Doğrulama ilerlemesi",
+      "verifyText": "{percent} doğrulandı",
+      "currentVerifyFile": "Doğrulanan dosya:",
+      "readSpeed": "{speed}/sn okunuyor",
+      "verify": "Doğrula",
+      "verifiedSummary": "{hashed, plural, one {# dosyanın} other {# dosyanın}} SHA-256 özeti katalogla uyuşuyor{small, plural, =0 {.} one {; # küçük dosya boyutuyla denetlendi.} other {; # küçük dosya boyutuyla denetlendi.}}"
+    },
+    "license": {
+      "accepted": "Kabul edildi · {date}",
+      "notAccepted": "Bu modeli indirmek için lisansını kabul etmeniz gerekir.",
+      "revoke": "Kabulü geri al",
+      "revokeHelp": "Geri alırsanız yeni indirme ve devam ettirme yeniden kabul ister; süren indirme durmaz.",
+      "dialogTitle": "{name} lisansı",
+      "dialogDescription": "İndirmeden önce lisans koşullarını okuyun. Kabulünüz bu cihazda saklanır; istediğiniz zaman geri alabilirsiniz.",
+      "commercialWarning": {
+        "not_allowed": "Bu lisans ticari kullanıma izin vermiyor. Modelin çıktılarını ticari bir işte kullanamazsınız.",
+        "unknown": "Lisansın ticari kullanıma izin verip vermediği belirsiz. Ticari bir işte kullanmadan önce lisans metnini inceleyin.",
+        "allowed": "Lisans ticari kullanıma izin veriyor; koşulları (atıf vb.) yine de geçerli."
+      },
+      "read": "Lisans metnini aç",
+      "agree": "Lisans koşullarını okudum ve kabul ediyorum.",
+      "acceptAndDownload": "Kabul et ve indir",
+      "acceptAndResume": "Kabul et ve devam et",
+      "cancel": "Vazgeç",
+      "close": "Kapat"
     }
   }
 }

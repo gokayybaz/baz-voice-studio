@@ -64,6 +64,9 @@ func (f *fakeDownloads) Pause(context.Context, uuid.UUID) (dbgen.ModelDownloadsV
 func (f *fakeDownloads) Resume(context.Context, uuid.UUID) (dbgen.ModelDownloadsView, error) {
 	return f.result("resume")
 }
+func (f *fakeDownloads) Verify(context.Context, uuid.UUID) (dbgen.ModelDownloadsView, error) {
+	return f.result("verify")
+}
 func (f *fakeDownloads) Cancel(context.Context, uuid.UUID) (dbgen.ModelDownloadsView, error) {
 	return f.result("cancel")
 }
@@ -86,6 +89,7 @@ func TestDownloadRoutesMatchContract(t *testing.T) {
 		{http.MethodGet, base, "get", http.StatusOK, []string{`"bytes_done":250`}},
 		{http.MethodPost, base + "/pause", "pause", http.StatusOK, nil},
 		{http.MethodPost, base + "/resume", "resume", http.StatusOK, nil},
+		{http.MethodPost, base + "/verify", "verify", http.StatusOK, nil},
 		{http.MethodPost, base + "/cancel", "cancel", http.StatusOK, nil},
 		{http.MethodDelete, base, "delete", http.StatusNoContent, nil},
 	}
@@ -118,6 +122,7 @@ func TestDownloadRouteErrors(t *testing.T) {
 		"zaten var":         {download.ErrAlreadyExists, http.StatusConflict},
 		"geçersiz durum":    {download.ErrInvalidState, http.StatusConflict},
 		"kuyruk yok":        {download.ErrQueueUnavailable, http.StatusServiceUnavailable},
+		"lisans kabul yok":  {download.ErrLicenseNotAccepted, http.StatusConflict},
 		"veritabanı hatası": {errors.New("gizli ayrıntı"), http.StatusServiceUnavailable},
 	}
 	for name, tc := range cases {
@@ -179,5 +184,52 @@ func TestModelDetailIncludesDownload(t *testing.T) {
 				t.Errorf("%s sürümünde indirme olmamalı", v.Version)
 			}
 		}
+	}
+}
+
+func TestDownloadLicenseErrorHasOwnCode(t *testing.T) {
+	svc := &fakeDownloads{err: download.ErrLicenseNotAccepted}
+	rec := serveMethod(t, Deps{Models: sampleModels(), Downloads: svc}, http.MethodPost, "/models/xtts-v2/versions/v2.0/download")
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"code":"LICENSE_NOT_ACCEPTED"`) {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestLicenseAcceptanceRoutes(t *testing.T) {
+	store := sampleModels()
+	deps := Deps{Models: store}
+
+	rec := serve(t, deps, "/models/xtts-v2")
+	if strings.Contains(rec.Body.String(), "license_acceptance") {
+		t.Fatalf("kabul yokken alan dönmemeli: %s", rec.Body.String())
+	}
+	rec = serveMethod(t, deps, http.MethodPut, "/models/xtts-v2/license-acceptance")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"license_id":"LicenseRef-CPML"`) {
+		t.Fatalf("kabul: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	rec = serve(t, deps, "/models/xtts-v2")
+	if !strings.Contains(rec.Body.String(), `"license_acceptance":{"accepted_at":"2026-12-15T09:00:00Z"`) {
+		t.Fatalf("ayrıntıda kabul yok: %s", rec.Body.String())
+	}
+	if rec := serveMethod(t, deps, http.MethodDelete, "/models/xtts-v2/license-acceptance"); rec.Code != http.StatusNoContent {
+		t.Fatalf("geri alma: %d", rec.Code)
+	}
+	if store.accepted != nil {
+		t.Fatal("kabul geri alınmadı")
+	}
+	// Kabul yokken geri almak da 204.
+	if rec := serveMethod(t, deps, http.MethodDelete, "/models/xtts-v2/license-acceptance"); rec.Code != http.StatusNoContent {
+		t.Fatalf("ikinci geri alma: %d", rec.Code)
+	}
+	if rec := serveMethod(t, deps, http.MethodPut, "/models/olmayan/license-acceptance"); rec.Code != http.StatusNotFound {
+		t.Fatalf("olmayan model: %d", rec.Code)
+	}
+	store.removed = true
+	if rec := serveMethod(t, deps, http.MethodPut, "/models/xtts-v2/license-acceptance"); rec.Code != http.StatusConflict {
+		t.Fatalf("kaldırılmış model: %d", rec.Code)
+	}
+	store.removed, store.err = false, errors.New("gizli ayrıntı")
+	if rec := serveMethod(t, deps, http.MethodPut, "/models/xtts-v2/license-acceptance"); rec.Code != http.StatusServiceUnavailable || strings.Contains(rec.Body.String(), "gizli") {
+		t.Fatalf("veritabanı hatası: %d %s", rec.Code, rec.Body.String())
 	}
 }

@@ -52,6 +52,8 @@ type ModelDownload struct {
 	UpdatedAt        time.Time          `json:"updated_at"`
 	StartedAt        pgtype.Timestamptz `json:"started_at"`
 	FinishedAt       pgtype.Timestamptz `json:"finished_at"`
+	BytesVerified    int64              `json:"bytes_verified"`
+	VerifiedAt       pgtype.Timestamptz `json:"verified_at"`
 }
 
 type ModelDownloadsView struct {
@@ -72,10 +74,21 @@ type ModelDownloadsView struct {
 	UpdatedAt        time.Time          `json:"updated_at"`
 	StartedAt        pgtype.Timestamptz `json:"started_at"`
 	FinishedAt       pgtype.Timestamptz `json:"finished_at"`
+	BytesVerified    int64              `json:"bytes_verified"`
+	VerifiedAt       pgtype.Timestamptz `json:"verified_at"`
 	ModelKey         string             `json:"model_key"`
 	ModelName        string             `json:"model_name"`
 	Version          string             `json:"version"`
 	ModelID          uuid.UUID          `json:"model_id"`
+}
+
+type ModelLicenseAcceptance struct {
+	ID          uuid.UUID `json:"id"`
+	ModelID     uuid.UUID `json:"model_id"`
+	LicenseID   string    `json:"license_id"`
+	LicenseName string    `json:"license_name"`
+	LicenseUrl  string    `json:"license_url"`
+	AcceptedAt  time.Time `json:"accepted_at"`
 }
 
 type ModelVersion struct {

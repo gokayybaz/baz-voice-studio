@@ -124,9 +124,21 @@ test("Hugging Face kontrolü çalışır; Hub'a ulaşılamasa da sonuç kaydedil
   expect(hub.stale).toBe(false);
 });
 
-test("indirme başlatılır, duraklatılır ve iptal edilince dosyaları silinir", async ({
+test("lisans kabul edilmeden indirilmez; kabulden sonra başlar, duraklatılır, iptal edilir", async ({
   request,
 }) => {
+  // Önceki çalıştırmadan kalan kabul geri alınır (kabul yokken de 204).
+  expect((await request.delete(`${API}/models/xtts-v2/license-acceptance`)).status()).toBe(204);
+  const refused = await request.post(`${API}/models/xtts-v2/versions/v2.0/download`);
+  expect(refused.status()).toBe(409);
+  expect((await refused.json()).error.code).toBe("LICENSE_NOT_ACCEPTED");
+
+  const accepted = await request.put(`${API}/models/xtts-v2/license-acceptance`);
+  expect(accepted.status()).toBe(200);
+  expect((await accepted.json()).data.license_id).toBe("LicenseRef-CPML");
+  const withAcceptance = (await (await request.get(`${API}/models/xtts-v2`)).json()).data;
+  expect(withAcceptance.license_acceptance.license_id).toBe("LicenseRef-CPML");
+
   // Ağ erişimi CI'da garanti değil: akış Hub'a ulaşılsa da ulaşılamasa da aynı sonuçlanmalı.
   const started = await request.post(`${API}/models/xtts-v2/versions/v2.0/download`);
   expect(started.status()).toBe(202);
@@ -155,4 +167,9 @@ test("indirme başlatılır, duraklatılır ve iptal edilince dosyaları silinir
   expect(
     detail.versions.find((v: { version: string }) => v.version === "v2.0").download,
   ).toBeUndefined();
+
+  // Kabul geri alınır; ayrıntıda görünmez.
+  expect((await request.delete(`${API}/models/xtts-v2/license-acceptance`)).status()).toBe(204);
+  const revoked = (await (await request.get(`${API}/models/xtts-v2`)).json()).data;
+  expect(revoked.license_acceptance).toBeUndefined();
 });

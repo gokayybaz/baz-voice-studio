@@ -432,7 +432,7 @@
     },
     "download": {
       "title": "Download",
-      "explain": "Catalog files are downloaded from Hugging Face at the pinned revision into the data directory. A dropped connection resumes where it stopped. File checksums (SHA-256) are not verified yet.",
+      "explain": "The catalog files are downloaded from Hugging Face at a fixed revision into the data directory. If the connection drops it resumes where it stopped. Once downloaded, file digests (SHA-256) are compared with the catalog.",
       "start": "Download ({size})",
       "pause": "Pause",
       "resume": "Resume",
@@ -458,18 +458,47 @@
         "pending": "Queued",
         "downloading": "Downloading",
         "paused": "Paused",
-        "completed": "Downloaded",
+        "completed": "Verified",
         "failed": "Failed",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "verifying": "Verifying",
+        "unverified": "Not verified"
       },
       "help": {
         "pending": "The download is queued; the worker will start it shortly.",
         "downloading": "Files are downloading. Pausing keeps the downloaded bytes.",
         "paused": "Downloaded bytes are kept; resuming continues where it stopped.",
-        "completed": "Every file arrived and its size matches the catalog. SHA-256 verification and installation have not been done yet.",
-        "failed": "The download stopped. Downloaded bytes are kept; retrying continues where it stopped.",
-        "cancelled": "The download was cancelled; its files were deleted."
-      }
+        "completed": "The files are downloaded; sizes and SHA-256 digests match the catalog. Not installed yet.",
+        "failed": "The download stopped. Intact files are kept; retrying continues where it stopped.",
+        "cancelled": "The download was cancelled; its files were deleted.",
+        "verifying": "Every byte is downloaded; the files are read and their SHA-256 digests compared with the catalog.",
+        "unverified": "These files were downloaded before verification existed: sizes match but SHA-256 digests were not compared. Verify before installing."
+      },
+      "verifyLabel": "Verification progress",
+      "verifyText": "{percent} verified",
+      "currentVerifyFile": "Verifying:",
+      "readSpeed": "reading {speed}/s",
+      "verify": "Verify",
+      "verifiedSummary": "SHA-256 of {hashed, plural, one {# file matches} other {# files match}} the catalog{small, plural, =0 {.} one {; # small file was checked by size.} other {; # small files were checked by size.}}"
+    },
+    "license": {
+      "accepted": "Accepted · {date}",
+      "notAccepted": "You need to accept this model's license to download it.",
+      "revoke": "Revoke acceptance",
+      "revokeHelp": "After revoking, new downloads and resuming ask again; a running download does not stop.",
+      "dialogTitle": "{name} license",
+      "dialogDescription": "Read the license terms before downloading. Your acceptance is stored on this device; you can revoke it at any time.",
+      "commercialWarning": {
+        "not_allowed": "This license does not allow commercial use. You cannot use the model's output in commercial work.",
+        "unknown": "It is unclear whether this license allows commercial use. Read the license text before any commercial use.",
+        "allowed": "The license allows commercial use; its terms (attribution etc.) still apply."
+      },
+      "read": "Open the license text",
+      "agree": "I have read and accept the license terms.",
+      "acceptAndDownload": "Accept and download",
+      "acceptAndResume": "Accept and resume",
+      "cancel": "Cancel",
+      "close": "Close"
     }
   }
 }

@@ -26,6 +26,8 @@ type fakeModels struct {
 	detailV  []dbgen.ModelVersion
 	hubs     []dbgen.ListHubChecksForModelRow
 	dls      []dbgen.ModelDownloadsView
+	accepted *dbgen.GetLicenseAcceptanceRow
+	removed  bool // AcceptLicense finds no active model
 	err      error
 
 	lastParams dbgen.ListCatalogModelsParams
@@ -61,6 +63,40 @@ func (f *fakeModels) ListHubChecksForModel(context.Context, uuid.UUID) ([]dbgen.
 		return []dbgen.ListHubChecksForModelRow{}, f.err
 	}
 	return f.hubs, f.err
+}
+
+func (f *fakeModels) GetLicenseAcceptance(context.Context, uuid.UUID) (dbgen.GetLicenseAcceptanceRow, error) {
+	if f.accepted == nil {
+		return dbgen.GetLicenseAcceptanceRow{}, pgx.ErrNoRows
+	}
+	return *f.accepted, f.err
+}
+
+func (f *fakeModels) AcceptLicense(context.Context, string) (dbgen.AcceptLicenseRow, error) {
+	if f.err != nil {
+		return dbgen.AcceptLicenseRow{}, f.err
+	}
+	if f.removed {
+		return dbgen.AcceptLicenseRow{}, pgx.ErrNoRows
+	}
+	a := dbgen.GetLicenseAcceptanceRow{
+		LicenseID: "LicenseRef-CPML", LicenseName: "Coqui Public Model License 1.0.0",
+		LicenseUrl: "https://coqui.ai/cpml", AcceptedAt: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
+	}
+	f.accepted = &a
+	return dbgen.AcceptLicenseRow(a), nil
+}
+
+func (f *fakeModels) RevokeLicense(context.Context, string) (int64, error) {
+	if f.err != nil {
+		return 0, f.err
+	}
+	n := int64(0)
+	if f.accepted != nil {
+		n = 1
+	}
+	f.accepted = nil
+	return n, nil
 }
 
 func (f *fakeModels) ListDownloadsForModel(context.Context, uuid.UUID) ([]dbgen.ModelDownloadsView, error) {

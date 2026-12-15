@@ -81,7 +81,7 @@ Modüller arası bağımlılık kuralları:
 | `settings` | Uygulama ve kullanıcı ayarları (key/value JSONB) |
 | `projects` | Projeler, klasörler, etiketler, proje varlıkları |
 | `voices` | Ses profilleri, referanslar, onay kayıtları, model bağlamaları |
-| `models` | Katalog okuma: `GET /models`, `GET /models/{key}` (02.02, ADR-025). Hugging Face karşılaştırması: `POST /models/{key}/hub-check` (02.04, ADR-027; istemci `internal/hfhub`, karşılaştırma `internal/registry/hubcheck.go`). İndirme: `POST /models/{key}/versions/{version}/download`, `/downloads` (02.05, ADR-028; Range ile devam eden indirici `internal/download`, HTTP `modules/downloads`, yollar `internal/storage`). Sırada: doğrulama, kurulum, aktivasyon. Katalog senkronu ayrı pakette: `internal/registry` (ADR-024) |
+| `models` | Katalog okuma: `GET /models`, `GET /models/{key}` (02.02, ADR-025). Hugging Face karşılaştırması: `POST /models/{key}/hub-check` (02.04, ADR-027; istemci `internal/hfhub`, karşılaştırma `internal/registry/hubcheck.go`). İndirme: `POST /models/{key}/versions/{version}/download`, `/downloads` (02.05, ADR-028; Range ile devam eden indirici `internal/download`, HTTP `modules/downloads`, yollar `internal/storage`). SHA-256 doğrulaması ve lisans onayı: `PUT/DELETE /models/{key}/license-acceptance`, `POST /downloads/{id}/verify` (02.06, ADR-029). Sırada: kurulum, aktivasyon. Katalog senkronu ayrı pakette: `internal/registry` (ADR-024) |
 | `generations` | TTS / VC / STT üretim job'ları ve sonuçları |
 | `audio` | Yükleme, ses varlıkları, işleme job'ları, akış/indirme |
 | `benchmarks` | Benchmark tanımları, koşular, metrikler |

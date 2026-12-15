@@ -30,6 +30,7 @@ export type HubCheck = components["schemas"]["HubCheck"];
 export type HubIssue = components["schemas"]["HubIssue"];
 export type ModelDownload = components["schemas"]["ModelDownload"];
 export type DownloadStatus = components["schemas"]["DownloadStatus"];
+export type LicenseAcceptance = components["schemas"]["LicenseAcceptance"];
 export type ModelFilters = NonNullable<paths["/models"]["get"]["parameters"]["query"]>;
 
 /** Varsayılan API adresi; `NEXT_PUBLIC_BAZ_API_URL` ile değiştirilir (frontend/.env.local). */
@@ -197,9 +198,12 @@ export function startModelDownload(
   );
 }
 
-export type DownloadAction = "pause" | "resume" | "cancel";
+export type DownloadAction = "pause" | "resume" | "cancel" | "verify";
 
-/** İndirmeyi duraklatır, devam ettirir ya da iptal eder (dosyalar silinir). */
+/**
+ * İndirmeyi duraklatır, devam ettirir, iptal eder (dosyalar silinir) ya da
+ * tamamlanmış indirmeyi yeniden doğrulatır.
+ */
 export function changeDownload(
   id: string,
   action: DownloadAction,
@@ -214,18 +218,41 @@ export function changeDownload(
         return client.POST("/downloads/{id}/resume", params);
       case "cancel":
         return client.POST("/downloads/{id}/cancel", params);
+      case "verify":
+        return client.POST("/downloads/{id}/verify", params);
     }
   });
 }
 
-/** Tamamlanmış ya da iptal edilmiş indirmeyi dosyalarıyla siler (204). */
-export async function deleteDownload(
-  id: string,
+/** Modelin güncel lisansını kabul eder; indirme başlatmak ve sürdürmek bunu gerektirir. */
+export function acceptModelLicense(
+  key: string,
   client: ApiClient = createApiClient(),
+): Promise<LicenseAcceptance> {
+  return unwrap(() =>
+    client.PUT("/models/{key}/license-acceptance", { params: { path: { key } } }),
+  );
+}
+
+/** Lisans kabulünü geri alır (204). */
+export function revokeModelLicense(key: string, client: ApiClient = createApiClient()) {
+  return noContent(() =>
+    client.DELETE("/models/{key}/license-acceptance", { params: { path: { key } } }),
+  );
+}
+
+/** Tamamlanmış ya da iptal edilmiş indirmeyi dosyalarıyla siler (204). */
+export function deleteDownload(id: string, client: ApiClient = createApiClient()) {
+  return noContent(() => client.DELETE("/downloads/{id}", { params: { path: { id } } }));
+}
+
+/** Gövdesiz (204) yanıt bekleyen istek; hata gövdesi ApiError'a dönüşür. */
+async function noContent(
+  request: () => Promise<{ error?: unknown; response: Response }>,
 ): Promise<void> {
   let result;
   try {
-    result = await client.DELETE("/downloads/{id}", { params: { path: { id } } });
+    result = await request();
   } catch {
     throw new ApiError(NETWORK_ERROR_MESSAGE, 0, "NETWORK_ERROR");
   }

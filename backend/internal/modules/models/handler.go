@@ -33,6 +33,9 @@ type Store interface {
 	ListModelVersions(ctx context.Context, modelID uuid.UUID) ([]dbgen.ModelVersion, error)
 	ListHubChecksForModel(ctx context.Context, modelID uuid.UUID) ([]dbgen.ListHubChecksForModelRow, error)
 	ListDownloadsForModel(ctx context.Context, modelID uuid.UUID) ([]dbgen.ModelDownloadsView, error)
+	GetLicenseAcceptance(ctx context.Context, modelID uuid.UUID) (dbgen.GetLicenseAcceptanceRow, error)
+	AcceptLicense(ctx context.Context, modelKey string) (dbgen.AcceptLicenseRow, error)
+	RevokeLicense(ctx context.Context, modelKey string) (int64, error)
 }
 
 // HubChecker compares a model's active versions with the Hugging Face Hub and
@@ -80,6 +83,8 @@ func (h *Handler) WithDownloadStart(start http.HandlerFunc) *Handler {
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/", h.list)
 	r.Get("/{key}", h.get)
+	r.Put("/{key}/license-acceptance", h.acceptLicense)
+	r.Delete("/{key}/license-acceptance", h.revokeLicense)
 	if h.hub != nil {
 		r.Post("/{key}/hub-check", h.hubCheck)
 	}
@@ -305,6 +310,42 @@ func (h *Handler) hubCheck(w http.ResponseWriter, r *http.Request) {
 	h.writeDetail(w, r, m)
 }
 
+// acceptLicense records that the user accepted the model's current license
+// (ADR-029). Only active models can be accepted: removed ones cannot be downloaded.
+func (h *Handler) acceptLicense(w http.ResponseWriter, r *http.Request) {
+	m, ok := h.findModel(w, r)
+	if !ok {
+		return
+	}
+	a, err := h.store.AcceptLicense(r.Context(), m.ModelKey)
+	if errors.Is(err, pgx.ErrNoRows) {
+		httpx.WriteError(w, r, h.logger, apierror.New(http.StatusConflict, apierror.CodeConflict,
+			"Model katalogdan kaldırılmış; lisansı kabul edilemez."))
+		return
+	}
+	if err != nil {
+		h.unavailable(w, r, err)
+		return
+	}
+	h.logger.InfoContext(r.Context(), "model lisansı kabul edildi", "model", m.ModelKey, "license", a.LicenseID)
+	httpx.WriteData(w, r, http.StatusOK, apigen.LicenseAcceptance{
+		LicenseId: a.LicenseID, LicenseName: a.LicenseName, LicenseUrl: a.LicenseUrl, AcceptedAt: a.AcceptedAt,
+	})
+}
+
+func (h *Handler) revokeLicense(w http.ResponseWriter, r *http.Request) {
+	m, ok := h.findModel(w, r)
+	if !ok {
+		return
+	}
+	if _, err := h.store.RevokeLicense(r.Context(), m.ModelKey); err != nil {
+		h.unavailable(w, r, err)
+		return
+	}
+	h.logger.InfoContext(r.Context(), "model lisans kabulü geri alındı", "model", m.ModelKey)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) findModel(w http.ResponseWriter, r *http.Request) (dbgen.Model, bool) {
 	key := chi.URLParam(r, "key")
 	notFound := apierror.NotFound(fmt.Sprintf("%q anahtarlı bir model katalogda yok.", key))
@@ -345,6 +386,15 @@ func (h *Handler) writeDetail(w http.ResponseWriter, r *http.Request, m dbgen.Mo
 	detail, err := toDetail(m, vrows, hrows, drows)
 	if err != nil {
 		httpx.WriteError(w, r, h.logger, apierror.Internal(fmt.Errorf("%s: %w", m.ModelKey, err)))
+		return
+	}
+	switch a, err := h.store.GetLicenseAcceptance(r.Context(), m.ID); {
+	case err == nil:
+		detail.LicenseAcceptance = &apigen.LicenseAcceptance{
+			LicenseId: a.LicenseID, LicenseName: a.LicenseName, LicenseUrl: a.LicenseUrl, AcceptedAt: a.AcceptedAt,
+		}
+	case !errors.Is(err, pgx.ErrNoRows):
+		h.unavailable(w, r, err)
 		return
 	}
 	httpx.WriteData(w, r, http.StatusOK, detail)

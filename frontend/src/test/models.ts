@@ -240,7 +240,10 @@ export function toSummary(detail: Schemas["ModelDetail"]): Schemas["ModelSummary
 export const catalogDetails = [whisperDetail, xttsDetail];
 export const catalogSummaries = catalogDetails.map(toSummary);
 
-/** Whisper sürümünün indirmesi; varsayılan: çeyreği inmiş, 8 MB/sn. */
+/**
+ * Whisper sürümünün indirmesi; varsayılan: çeyreği inmiş, 8 MB/sn. Tamamlanan
+ * doğrulanmıştır (`verified_at`); doğrulanmamış için `verified_at: undefined`.
+ */
 export function downloadOf(
   status: Schemas["DownloadStatus"],
   overrides: Partial<Schemas["ModelDownload"]> = {},
@@ -253,14 +256,33 @@ export function downloadOf(
     status,
     source_revision: "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
     files_total: 11,
+    files_hashed: 1,
     bytes_total: 1622443339,
-    bytes_done: 405_610_834,
+    bytes_done: status === "completed" || status === "verifying" ? 1622443339 : 405_610_834,
+    bytes_to_verify: 1617824864,
+    bytes_verified: status === "completed" ? 1617824864 : 0,
     ...(status === "downloading"
       ? { speed_bps: 8_000_000, current_file: "model.safetensors" }
+      : {}),
+    ...(status === "completed"
+      ? { finished_at: "2026-12-15T10:05:00Z", verified_at: "2026-12-15T10:05:00Z" }
       : {}),
     created_at: "2026-12-15T10:00:00Z",
     updated_at: "2026-12-15T10:00:00Z",
     started_at: "2026-12-15T10:00:00Z",
     ...overrides,
+  };
+}
+
+/** Lisansı kabul edilmiş model ayrıntısı. */
+export function withLicenseAccepted(detail: Schemas["ModelDetail"]): Schemas["ModelDetail"] {
+  return {
+    ...detail,
+    license_acceptance: {
+      license_id: detail.license.id,
+      license_name: detail.license.name,
+      license_url: detail.license.url,
+      accepted_at: "2026-12-15T09:00:00Z",
+    },
   };
 }

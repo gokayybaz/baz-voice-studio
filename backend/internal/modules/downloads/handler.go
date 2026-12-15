@@ -27,6 +27,7 @@ type Service interface {
 	Start(ctx context.Context, modelKey, version string) (dbgen.ModelDownloadsView, error)
 	Pause(ctx context.Context, id uuid.UUID) (dbgen.ModelDownloadsView, error)
 	Resume(ctx context.Context, id uuid.UUID) (dbgen.ModelDownloadsView, error)
+	Verify(ctx context.Context, id uuid.UUID) (dbgen.ModelDownloadsView, error)
 	Cancel(ctx context.Context, id uuid.UUID) (dbgen.ModelDownloadsView, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -49,6 +50,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Delete("/{id}", h.delete)
 	r.Post("/{id}/pause", h.action(h.svc.Pause))
 	r.Post("/{id}/resume", h.action(h.svc.Resume))
+	r.Post("/{id}/verify", h.action(h.svc.Verify))
 	r.Post("/{id}/cancel", h.action(h.svc.Cancel))
 }
 
@@ -145,6 +147,9 @@ func (h *Handler) id(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	return id, true
 }
 
+// CodeLicenseNotAccepted means the model's license must be accepted first (ADR-029).
+const CodeLicenseNotAccepted apierror.Code = "LICENSE_NOT_ACCEPTED"
+
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, download.ErrNotFound):
@@ -154,6 +159,9 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, download.ErrAlreadyExists):
 		httpx.WriteError(w, r, h.logger, apierror.New(http.StatusConflict, apierror.CodeConflict,
 			"Bu sürüm için zaten bir indirme var."))
+	case errors.Is(err, download.ErrLicenseNotAccepted):
+		httpx.WriteError(w, r, h.logger, apierror.New(http.StatusConflict, CodeLicenseNotAccepted,
+			"Modelin lisansı kabul edilmedi. İndirmeden önce lisans koşullarını okuyup kabul edin."))
 	case errors.Is(err, download.ErrInvalidState):
 		httpx.WriteError(w, r, h.logger, apierror.New(http.StatusConflict, apierror.CodeConflict,
 			"İndirme bu durumdayken bu işlem yapılamaz."))

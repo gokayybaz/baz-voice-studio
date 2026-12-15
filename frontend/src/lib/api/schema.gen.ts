@@ -162,6 +162,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models/{key}/license-acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Modelin lisansını kabul eder
+         * @description Modelin katalogdaki güncel lisansı kabul edilir; o anki lisans adı ve adresi saklanır.
+         *     İndirme başlatmak ve sürdürmek bunu gerektirir (ADR-029). Katalogdaki lisans kimliği
+         *     sonradan değişirse kabul geçersiz olur. Tekrar çağrılırsa kabul tarihi yenilenir.
+         */
+        put: operations["acceptModelLicense"];
+        post?: never;
+        /**
+         * Lisans kabulünü geri alır
+         * @description Süren indirmeler durmaz; yeni indirme ve devam ettirme yeniden kabul ister.
+         *     Kabul yoksa da 204.
+         */
+        delete: operations["revokeModelLicense"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/models/{key}/versions/{version}/download": {
         parameters: {
             query?: never;
@@ -176,8 +205,10 @@ export interface paths {
          * @description Sürümün katalogdaki dosyalarını, sabit revizyonda Hugging Face'ten veri dizinine
          *     indirir (ADR-028). İndirme arka planda çalışır; yanıt kuyruğa alınmış indirmedir,
          *     ilerleme `model.download.updated` olaylarıyla ve `GET /downloads/{id}` ile izlenir.
-         *     Bir sürümün aynı anda tek bir (iptal edilmemiş) indirmesi olur: varsa 409.
-         *     Bütünlük (SHA-256) doğrulaması bu uçta yapılmaz; tamamlanan indirme "doğrulanmadı"dır.
+         *     Bir sürümün aynı anda tek bir (iptal edilmemiş) indirmesi olur: varsa 409 `CONFLICT`.
+         *     Modelin güncel lisansı kabul edilmemişse 409 `LICENSE_NOT_ACCEPTED`
+         *     (`PUT /models/{key}/license-acceptance`, ADR-029). Bütün baytlar inince SHA-256'sı
+         *     katalogda olan dosyalar doğrulanır (`verifying`); "tamamlandı" doğrulanmış demektir.
          */
         post: operations["startModelDownload"];
         delete?: never;
@@ -260,9 +291,32 @@ export interface paths {
         /**
          * İndirmeye devam eder
          * @description Duraklatılmış ya da başarısız indirme yeniden kuyruğa alınır ve kaldığı bayttan
-         *     (HTTP Range) devam eder.
+         *     (HTTP Range) devam eder. Modelin lisansı artık kabul edilmiş değilse 409
+         *     `LICENSE_NOT_ACCEPTED`.
          */
         post: operations["resumeDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/downloads/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tamamlanmış indirmeyi yeniden doğrular
+         * @description Dosyalar yeniden okunur ve SHA-256 özetleri katalogla karşılaştırılır (02.05'te
+         *     doğrulanmadan tamamlanmış indirmeler ya da diskten şüphe). Eksik dosya önce yeniden
+         *     iner. Yalnızca tamamlanmış indirme için; değilse 409.
+         */
+        post: operations["verifyDownload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -328,7 +382,8 @@ export interface components {
         /**
          * @description Makine tarafından okunabilir hata kodu. Bilinen kodlar: `VALIDATION_FAILED`,
          *     `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
-         *     `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`. İstemciler bilinmeyen kodları
+         *     `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`, `LICENSE_NOT_ACCEPTED` (409: modelin
+         *     lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez). İstemciler bilinmeyen kodları
          *     genel hata olarak ele almalıdır.
          * @example NOT_FOUND
          */
@@ -668,6 +723,7 @@ export interface components {
             /** Format: uri */
             homepage?: string;
             license: components["schemas"]["ModelLicense"];
+            license_acceptance?: components["schemas"]["LicenseAcceptance"];
             catalog_status: components["schemas"]["CatalogStatus"];
             /** @description registry/catalog içindeki dosya adı */
             catalog_file: string;
@@ -687,13 +743,27 @@ export interface components {
             data: components["schemas"]["ModelDetail"];
             meta: components["schemas"]["Meta"];
         };
+        /** @description Modelin güncel lisansının kabulü; kabul edildiği andaki lisans adı ve adresi */
+        LicenseAcceptance: {
+            license_id: string;
+            license_name: string;
+            license_url: string;
+            /** Format: date-time */
+            accepted_at: string;
+        };
+        LicenseAcceptanceResponse: {
+            data: components["schemas"]["LicenseAcceptance"];
+            meta: components["schemas"]["Meta"];
+        };
         /**
-         * @description `pending`: kuyrukta · `downloading`: iniyor · `paused`: duraklatıldı (baytlar korunur) ·
-         *     `completed`: bütün baytlar indi, boyutlar katalogla uyuşuyor; SHA-256 henüz doğrulanmadı ·
-         *     `failed`: durdu, `error` nedenini söyler; devam ettirilebilir · `cancelled`: dosyalar silindi.
+         * @description `pending`: kuyrukta · `downloading`: iniyor · `verifying`: bütün baytlar indi, SHA-256
+         *     özetleri karşılaştırılıyor · `paused`: duraklatıldı (baytlar korunur) · `completed`:
+         *     boyutlar ve SHA-256 özetleri katalogla uyuşuyor (`verified_at`; 02.05'ten kalan
+         *     kayıtlarda boş: doğrulanmamış) · `failed`: durdu, `error` nedenini söyler; devam
+         *     ettirilebilir · `cancelled`: dosyalar silindi.
          * @enum {string}
          */
-        DownloadStatus: "pending" | "downloading" | "paused" | "completed" | "failed" | "cancelled";
+        DownloadStatus: "pending" | "downloading" | "verifying" | "paused" | "completed" | "failed" | "cancelled";
         ModelDownload: {
             /** Format: uuid */
             id: string;
@@ -704,13 +774,30 @@ export interface components {
             /** @description İndirmenin oluşturulduğu andaki katalog revizyonu */
             source_revision: string;
             files_total: number;
+            /** @description SHA-256 özeti katalogda olan dosya sayısı (ötekiler yalnızca boyutla denetlenir) */
+            files_hashed: number;
             /** Format: int64 */
             bytes_total: number;
             /** Format: int64 */
             bytes_done: number;
             /**
              * Format: int64
-             * @description Yalnızca iniyorken; yumuşatılmış bayt/sn
+             * @description SHA-256 ile doğrulanacak dosyaların toplam boyutu
+             */
+            bytes_to_verify: number;
+            /**
+             * Format: int64
+             * @description Doğrulama sırasında okunan bayt
+             */
+            bytes_verified: number;
+            /**
+             * Format: date-time
+             * @description SHA-256 doğrulamasının geçtiği an
+             */
+            verified_at?: string;
+            /**
+             * Format: int64
+             * @description Yalnızca iniyor ya da doğrulanıyorken; yumuşatılmış bayt/sn
              */
             speed_bps?: number;
             current_file?: string;
@@ -1003,6 +1090,52 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    acceptModelLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kabul kaydı */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseAcceptanceResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeModelLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kabul geri alındı */
+            204: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     startModelDownload: {
         parameters: {
             query?: never;
@@ -1134,6 +1267,30 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Güncel indirme */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelDownloadResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    verifyDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DownloadID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kuyruğa alınan indirme */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];

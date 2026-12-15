@@ -54,11 +54,27 @@ test.describe("Model Kaşifi", () => {
     await expect(panel.getByRole("heading", { name: "Whisper large-v3-turbo" })).toBeVisible();
   });
 
-  test("indirme başlatılır, duraklatılır ve onayla iptal edilir", async ({ page }) => {
+  test("lisans onaylanır, indirme başlar, duraklatılır ve onayla iptal edilir", async ({
+    page,
+  }) => {
     await page.goto("/models/explore?model=xtts-v2");
     const panel = page.getByRole("complementary", { name: tr.shell.inspector });
     await panel.getByRole("button", { name: /^İndir \(/ }).click();
+
+    // Lisans penceresi: ticari kullanıma kapalı uyarısı, kutu işaretlenmeden onay yok.
+    const license = page.getByRole("dialog", { name: "XTTS-v2 lisansı" });
+    await expect(license.getByRole("note")).toContainText("ticari kullanıma izin vermiyor");
+    const confirm = license.getByRole("button", { name: tr.models.license.acceptAndDownload });
+    await expect(confirm).toBeDisabled();
+    await license.evaluate((el) =>
+      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+    );
+    await expectNoA11yViolations(page);
+    await license.getByLabel(tr.models.license.agree).check();
+    await confirm.click();
+
     await expect(panel.getByText(tr.models.download.status.downloading)).toBeVisible();
+    await expect(panel.getByText(/^Kabul edildi · /)).toBeVisible();
     await expect(
       panel.getByRole("progressbar", { name: tr.models.download.progressLabel }),
     ).toHaveAttribute("aria-valuenow", "25");

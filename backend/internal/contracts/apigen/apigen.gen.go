@@ -188,6 +188,7 @@ const (
 	DownloadFailed      DownloadStatus = "failed"
 	DownloadPaused      DownloadStatus = "paused"
 	DownloadPending     DownloadStatus = "pending"
+	DownloadVerifying   DownloadStatus = "verifying"
 )
 
 // Valid indicates whether the value is a known member of the DownloadStatus enum.
@@ -204,6 +205,8 @@ func (e DownloadStatus) Valid() bool {
 	case DownloadPaused:
 		return true
 	case DownloadPending:
+		return true
+	case DownloadVerifying:
 		return true
 	default:
 		return false
@@ -517,9 +520,11 @@ type DiskStats struct {
 	UsedPercent float64 `json:"used_percent"`
 }
 
-// DownloadStatus `pending`: kuyrukta · `downloading`: iniyor · `paused`: duraklatıldı (baytlar korunur) ·
-// `completed`: bütün baytlar indi, boyutlar katalogla uyuşuyor; SHA-256 henüz doğrulanmadı ·
-// `failed`: durdu, `error` nedenini söyler; devam ettirilebilir · `cancelled`: dosyalar silindi.
+// DownloadStatus `pending`: kuyrukta · `downloading`: iniyor · `verifying`: bütün baytlar indi, SHA-256
+// özetleri karşılaştırılıyor · `paused`: duraklatıldı (baytlar korunur) · `completed`:
+// boyutlar ve SHA-256 özetleri katalogla uyuşuyor (`verified_at`; 02.05'ten kalan
+// kayıtlarda boş: doğrulanmamış) · `failed`: durdu, `error` nedenini söyler; devam
+// ettirilebilir · `cancelled`: dosyalar silindi.
 type DownloadStatus string
 
 // EngineBackend defines model for EngineBackend.
@@ -566,7 +571,8 @@ type EngineStatusResponse struct {
 type ErrorBody struct {
 	// Code Makine tarafından okunabilir hata kodu. Bilinen kodlar: `VALIDATION_FAILED`,
 	// `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
-	// `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`. İstemciler bilinmeyen kodları
+	// `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`, `LICENSE_NOT_ACCEPTED` (409: modelin
+	// lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez). İstemciler bilinmeyen kodları
 	// genel hata olarak ele almalıdır.
 	//
 	//
@@ -583,7 +589,8 @@ type ErrorBody struct {
 
 // ErrorCode Makine tarafından okunabilir hata kodu. Bilinen kodlar: `VALIDATION_FAILED`,
 // `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`,
-// `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`. İstemciler bilinmeyen kodları
+// `CONFLICT`, `SERVICE_UNAVAILABLE`, `INTERNAL`, `LICENSE_NOT_ACCEPTED` (409: modelin
+// lisansı kabul edilmeden indirme başlatılamaz ya da sürdürülemez). İstemciler bilinmeyen kodları
 // genel hata olarak ele almalıdır.
 //
 // Examples: NOT_FOUND
@@ -685,6 +692,21 @@ type HubIssueKind string
 // experimental: çalışabilir ama yazar listelemiyor · unverified: iddia var, kaynak doğrulanmadı
 type LanguageSupport string
 
+// LicenseAcceptance Modelin güncel lisansının kabulü; kabul edildiği andaki lisans adı ve adresi
+type LicenseAcceptance struct {
+	AcceptedAt  time.Time `json:"accepted_at"`
+	LicenseId   string    `json:"license_id"`
+	LicenseName string    `json:"license_name"`
+	LicenseUrl  string    `json:"license_url"`
+}
+
+// LicenseAcceptanceResponse defines model for LicenseAcceptanceResponse.
+type LicenseAcceptanceResponse struct {
+	// Data Modelin güncel lisansının kabulü; kabul edildiği andaki lisans adı ve adresi
+	Data LicenseAcceptance `json:"data"`
+	Meta Meta              `json:"meta"`
+}
+
 // LoadAverage defines model for LoadAverage.
 type LoadAverage struct {
 	Fifteen float64 `json:"fifteen"`
@@ -729,8 +751,11 @@ type ModelDetail struct {
 	Homepage      *string       `json:"homepage,omitempty"`
 	Key           string        `json:"key"`
 	License       ModelLicense  `json:"license"`
-	Name          string        `json:"name"`
-	Provider      string        `json:"provider"`
+
+	// LicenseAcceptance Modelin güncel lisansının kabulü; kabul edildiği andaki lisans adı ve adresi
+	LicenseAcceptance *LicenseAcceptance `json:"license_acceptance,omitempty"`
+	Name              string             `json:"name"`
+	Provider          string             `json:"provider"`
 
 	// SyncedAt Kaydın katalogla son eşitlendiği an
 	SyncedAt time.Time `json:"synced_at"`
@@ -767,32 +792,46 @@ type ModelDevices struct {
 
 // ModelDownload defines model for ModelDownload.
 type ModelDownload struct {
-	BytesDone   int64     `json:"bytes_done"`
-	BytesTotal  int64     `json:"bytes_total"`
-	CreatedAt   time.Time `json:"created_at"`
-	CurrentFile *string   `json:"current_file,omitempty"`
+	BytesDone int64 `json:"bytes_done"`
+
+	// BytesToVerify SHA-256 ile doğrulanacak dosyaların toplam boyutu
+	BytesToVerify int64 `json:"bytes_to_verify"`
+	BytesTotal    int64 `json:"bytes_total"`
+
+	// BytesVerified Doğrulama sırasında okunan bayt
+	BytesVerified int64     `json:"bytes_verified"`
+	CreatedAt     time.Time `json:"created_at"`
+	CurrentFile   *string   `json:"current_file,omitempty"`
 
 	// Error Başarısız ya da sahipsiz kalıp duraklatılmış indirmenin nedeni
-	Error      *string            `json:"error,omitempty"`
-	FilesTotal int                `json:"files_total"`
-	FinishedAt *time.Time         `json:"finished_at,omitempty"`
-	Id         openapi_types.UUID `json:"id"`
-	ModelKey   string             `json:"model_key"`
-	ModelName  string             `json:"model_name"`
+	Error *string `json:"error,omitempty"`
+
+	// FilesHashed SHA-256 özeti katalogda olan dosya sayısı (ötekiler yalnızca boyutla denetlenir)
+	FilesHashed int                `json:"files_hashed"`
+	FilesTotal  int                `json:"files_total"`
+	FinishedAt  *time.Time         `json:"finished_at,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+	ModelKey    string             `json:"model_key"`
+	ModelName   string             `json:"model_name"`
 
 	// SourceRevision İndirmenin oluşturulduğu andaki katalog revizyonu
 	SourceRevision string `json:"source_revision"`
 
-	// SpeedBps Yalnızca iniyorken; yumuşatılmış bayt/sn
+	// SpeedBps Yalnızca iniyor ya da doğrulanıyorken; yumuşatılmış bayt/sn
 	SpeedBps  *int64     `json:"speed_bps,omitempty"`
 	StartedAt *time.Time `json:"started_at,omitempty"`
 
-	// Status `pending`: kuyrukta · `downloading`: iniyor · `paused`: duraklatıldı (baytlar korunur) ·
-	// `completed`: bütün baytlar indi, boyutlar katalogla uyuşuyor; SHA-256 henüz doğrulanmadı ·
-	// `failed`: durdu, `error` nedenini söyler; devam ettirilebilir · `cancelled`: dosyalar silindi.
+	// Status `pending`: kuyrukta · `downloading`: iniyor · `verifying`: bütün baytlar indi, SHA-256
+	// özetleri karşılaştırılıyor · `paused`: duraklatıldı (baytlar korunur) · `completed`:
+	// boyutlar ve SHA-256 özetleri katalogla uyuşuyor (`verified_at`; 02.05'ten kalan
+	// kayıtlarda boş: doğrulanmamış) · `failed`: durdu, `error` nedenini söyler; devam
+	// ettirilebilir · `cancelled`: dosyalar silindi.
 	Status    DownloadStatus `json:"status"`
 	UpdatedAt time.Time      `json:"updated_at"`
-	Version   string         `json:"version"`
+
+	// VerifiedAt SHA-256 doğrulamasının geçtiği an
+	VerifiedAt *time.Time `json:"verified_at,omitempty"`
+	Version    string     `json:"version"`
 }
 
 // ModelDownloadListResponse defines model for ModelDownloadListResponse.

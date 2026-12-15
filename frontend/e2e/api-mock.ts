@@ -110,10 +110,13 @@ const json = (data: unknown) => ({
 
 /** API'yi örnek yanıtlarla taklit eder; `down` modunda bağlantı reddedilir. */
 export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
-  // İndirmeler sayfa başına tutulur: başlat → iniyor (%25) → duraklat/devam/iptal/sil.
+  // İndirmeler ve lisans kabulleri sayfa başına tutulur:
+  // lisans kabulü → başlat → iniyor (%25) → duraklat/devam/iptal/sil.
   const downloads = new Map<string, Schemas["ModelDownload"]>();
+  const acceptances = new Map<string, Schemas["LicenseAcceptance"]>();
   const withDownloads = (model: Schemas["ModelDetail"]): Schemas["ModelDetail"] => ({
     ...model,
+    ...(acceptances.has(model.key) ? { license_acceptance: acceptances.get(model.key) } : {}),
     versions: model.versions.map((v) => {
       const d = downloads.get(`${model.key}/${v.version}`);
       return d && d.status !== "cancelled" ? { ...v, download: d } : v;
@@ -128,18 +131,49 @@ export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
         status: 204,
         headers: {
           ...cors,
-          "Access-Control-Allow-Methods": "GET, POST, DELETE",
+          "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE",
           "Access-Control-Allow-Headers": "*",
         },
       });
     }
     const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
 
+    const license = path.match(/^\/models\/([a-z0-9-]+)\/license-acceptance$/);
+    const licensed = license ? catalogDetails.find((m) => m.key === license[1]) : undefined;
+    if (license && licensed && method === "PUT") {
+      const a: Schemas["LicenseAcceptance"] = {
+        license_id: licensed.license.id,
+        license_name: licensed.license.name,
+        license_url: licensed.license.url,
+        accepted_at: new Date().toISOString(),
+      };
+      acceptances.set(licensed.key, a);
+      return route.fulfill(json(a));
+    }
+    if (license && licensed && method === "DELETE") {
+      acceptances.delete(licensed.key);
+      return route.fulfill({ status: 204, headers: cors, body: "" });
+    }
+
     const start = path.match(/^\/models\/([a-z0-9-]+)\/versions\/([a-z0-9._-]+)\/download$/);
     if (start && method === "POST") {
       const model = catalogDetails.find((m) => m.key === start[1]);
       const version = model?.versions.find((v) => v.version === start[2]);
       if (!model || !version) return route.fulfill({ status: 404, headers: cors, body: "" });
+      if (!acceptances.has(model.key)) {
+        return route.fulfill({
+          status: 409,
+          headers: { ...cors, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            error: {
+              code: "LICENSE_NOT_ACCEPTED",
+              message: "Lisans kabul edilmedi.",
+              request_id: "e2e",
+            },
+          }),
+        });
+      }
+      const hashed = version.files.filter((f) => f.sha256);
       const now = new Date().toISOString();
       const d: Schemas["ModelDownload"] = {
         id: `01a276eb-0000-7000-8000-${String(downloads.size + 1).padStart(12, "0")}`,
@@ -149,8 +183,11 @@ export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
         status: "downloading",
         source_revision: version.source.revision,
         files_total: version.files.length,
+        files_hashed: hashed.length,
         bytes_total: version.download_size_bytes,
         bytes_done: Math.round(version.download_size_bytes / 4),
+        bytes_to_verify: hashed.reduce((n, f) => n + f.size_bytes, 0),
+        bytes_verified: 0,
         speed_bps: 8_000_000,
         current_file: version.files[0]!.path,
         created_at: now,
@@ -160,7 +197,7 @@ export async function mockApi(page: Page, mode: "ok" | "down" = "ok") {
       downloads.set(`${model.key}/${version.version}`, d);
       return route.fulfill({ ...json(d), status: 202 });
     }
-    const action = path.match(/^\/downloads\/([0-9a-f-]+)(?:\/(pause|resume|cancel))?$/);
+    const action = path.match(/^\/downloads\/([0-9a-f-]+)(?:\/(pause|resume|cancel|verify))?$/);
     if (action) {
       const entry = [...downloads.entries()].find(([, d]) => d.id === action[1]);
       if (!entry) return route.fulfill({ status: 404, headers: cors, body: "" });

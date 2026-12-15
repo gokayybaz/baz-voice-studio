@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ApiClientModule from "@/lib/api/client";
 import type { ModelDetail, ModelDownload } from "@/lib/api/client";
-import { downloadOf, whisperDetail } from "@/test/models";
+import { downloadOf, whisperDetail, withLicenseAccepted } from "@/test/models";
 import { FakeEventSource, renderWithQuery } from "@/test/system";
 
 const api = vi.hoisted(() => ({
@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   start: vi.fn(),
   change: vi.fn(),
   remove: vi.fn(),
+  accept: vi.fn(),
+  revoke: vi.fn(),
 }));
 
 vi.mock("@/lib/api/client", async (importOriginal) => {
@@ -22,11 +24,13 @@ vi.mock("@/lib/api/client", async (importOriginal) => {
     startModelDownload: api.start,
     changeDownload: api.change,
     deleteDownload: api.remove,
+    acceptModelLicense: api.accept,
+    revokeModelLicense: api.revoke,
   };
 });
 
 const { ApiError } = await import("@/lib/api/client");
-const { DownloadSection } = await import("./download-section");
+const { DownloadSection, LicenseAcceptanceStatus } = await import("./download-section");
 const { applyDownload, modelKeys, useModel } = await import("./queries");
 
 const KEY = whisperDetail.key;
@@ -35,16 +39,24 @@ const VERSION = whisperDetail.versions[0]!.version;
 function Harness() {
   const { data } = useModel(KEY);
   const version = data?.versions[0];
-  return version ? <DownloadSection modelKey={KEY} version={version} /> : null;
+  return version ? (
+    <>
+      <LicenseAcceptanceStatus model={data} />
+      <DownloadSection model={data} version={version} />
+    </>
+  ) : null;
 }
 
-function withDownload(download?: ModelDownload): ModelDetail {
+function withDownload(download?: ModelDownload, accepted = true): ModelDetail {
   const [v] = whisperDetail.versions;
-  return { ...whisperDetail, versions: [{ ...v!, ...(download ? { download } : {}) }] };
+  const detail = { ...whisperDetail, versions: [{ ...v!, ...(download ? { download } : {}) }] };
+  return accepted ? withLicenseAccepted(detail) : detail;
 }
 
-async function setup(download?: ModelDownload) {
-  api.detail.mockResolvedValue(withDownload(download));
+const acceptance = withLicenseAccepted(whisperDetail).license_acceptance;
+
+async function setup(download?: ModelDownload, accepted = true) {
+  api.detail.mockResolvedValue(withDownload(download, accepted));
   const utils = renderWithQuery(<Harness />);
   if (download) {
     await waitFor(() => expect(document.querySelector("[data-download]")).not.toBeNull());
@@ -67,7 +79,7 @@ describe("DownloadSection", () => {
     const user = userEvent.setup();
     api.start.mockResolvedValue(downloadOf("pending", { bytes_done: 0 }));
     await setup();
-    expect(screen.getByText(/SHA-256\) henüz doğrulanmıyor/)).toBeInTheDocument();
+    expect(screen.getByText(/SHA-256\) katalogla karşılaştırılır/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "İndir (1,6 GB)" }));
     expect(api.start).toHaveBeenCalledWith(KEY, VERSION);
@@ -129,18 +141,18 @@ describe("DownloadSection", () => {
     expect(await screen.findByRole("button", { name: "İndir (1,6 GB)" })).toBeInTheDocument();
   });
 
-  it("tamamlanan indirme doğrulanmadığını söyler; dosyalar onayla silinir", async () => {
+  it("doğrulanan indirme: SHA-256 özeti uyuşan dosyalar; dosyalar onayla silinir", async () => {
     const user = userEvent.setup();
-    const done = downloadOf("completed", {
-      bytes_done: 1622443339,
-      finished_at: "2026-12-15T10:05:00Z",
-      speed_bps: undefined,
-      current_file: undefined,
-    });
+    const done = downloadOf("completed");
     api.remove.mockResolvedValue(undefined);
     await setup(done);
-    expect(screen.getByText("İndirildi")).toBeInTheDocument();
-    expect(screen.getByText(/SHA-256 doğrulaması ve kurulum henüz yapılmadı/)).toBeInTheDocument();
+    expect(screen.getByText("Doğrulandı")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "1 dosyanın SHA-256 özeti katalogla uyuşuyor; 10 küçük dosya boyutuyla denetlendi.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Doğrula" })).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "İptal et" })).not.toBeInTheDocument();
 
@@ -149,6 +161,102 @@ describe("DownloadSection", () => {
     await user.click(within(dialog).getByRole("button", { name: "Sil" }));
     expect(api.remove).toHaveBeenCalledWith(done.id);
     expect(await screen.findByRole("button", { name: "İndir (1,6 GB)" })).toBeInTheDocument();
+  });
+
+  it("doğrulanırken: okunan bayt, okuma hızı ve dosya; duraklatılabilir", async () => {
+    await setup(
+      downloadOf("verifying", {
+        bytes_verified: 808_912_432,
+        speed_bps: 2_000_000_000,
+        current_file: "model.safetensors",
+      }),
+    );
+    expect(screen.getByText("Doğrulanıyor")).toBeInTheDocument();
+    const bar = screen.getByRole("progressbar", { name: "Doğrulama ilerlemesi" });
+    expect(bar).toHaveAttribute("aria-valuenow", "50");
+    expect(bar).toHaveAttribute("aria-valuetext", "%50 doğrulandı");
+    expect(screen.getByText(/^2,0 GB\/sn okunuyor/)).toBeInTheDocument();
+    expect(screen.getByText("Doğrulanan dosya:")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Duraklat" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "İptal et" })).toBeEnabled();
+  });
+
+  it("02.05'ten kalan doğrulanmamış indirme yeniden doğrulanabilir", async () => {
+    const user = userEvent.setup();
+    const old = downloadOf("completed", { verified_at: undefined, bytes_verified: 0 });
+    api.change.mockResolvedValue(downloadOf("pending", { bytes_done: 1622443339 }));
+    await setup(old);
+    expect(screen.getByText("Doğrulanmadı")).toBeInTheDocument();
+    expect(screen.getByText(/SHA-256 özetleri karşılaştırılmadı/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Doğrula" }));
+    expect(api.change).toHaveBeenCalledWith(old.id, "verify");
+    expect(await screen.findByText("Sırada")).toBeInTheDocument();
+  });
+
+  it("lisans kabul edilmemişse indirme önce lisansı sorar; kutu işaretlenmeden onaylanamaz", async () => {
+    const user = userEvent.setup();
+    api.accept.mockResolvedValue(acceptance);
+    api.start.mockResolvedValue(downloadOf("pending", { bytes_done: 0 }));
+    await setup(undefined, false);
+    expect(screen.getAllByText(/lisansını kabul etmeniz gerekir/)).toHaveLength(2);
+
+    await user.click(screen.getByRole("button", { name: "İndir (1,6 GB)" }));
+    const dialog = await screen.findByRole("dialog", { name: "Whisper large-v3-turbo lisansı" });
+    expect(within(dialog).getByText("MIT License")).toBeInTheDocument();
+    expect(within(dialog).getByText(/ticari kullanıma izin veriyor/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: /Lisans metnini aç/ })).toHaveAttribute(
+      "href",
+      whisperDetail.license.url,
+    );
+    const confirm = within(dialog).getByRole("button", { name: "Kabul et ve indir" });
+    expect(confirm).toBeDisabled();
+    expect(api.start).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByLabelText("Lisans koşullarını okudum ve kabul ediyorum."));
+    await user.click(confirm);
+    expect(api.accept).toHaveBeenCalledWith(KEY);
+    await waitFor(() => expect(api.start).toHaveBeenCalledWith(KEY, VERSION));
+    expect(await screen.findByText("Sırada")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText(/^Kabul edildi · /)).toBeInTheDocument();
+  });
+
+  it("ticari kullanıma kapalı lisans uyarıyla gösterilir; vazgeçilirse indirme başlamaz", async () => {
+    const user = userEvent.setup();
+    const detail = withDownload(undefined, false);
+    api.detail.mockResolvedValue({
+      ...detail,
+      license: { ...detail.license, commercial_use: "not_allowed" },
+    });
+    renderWithQuery(<Harness />);
+    await user.click(await screen.findByRole("button", { name: "İndir (1,6 GB)" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("note")).toHaveTextContent("ticari kullanıma izin vermiyor");
+    await user.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    expect(api.accept).not.toHaveBeenCalled();
+    expect(api.start).not.toHaveBeenCalled();
+  });
+
+  it("kabul geri alınmışsa devam ettirmek lisansı yeniden sorar", async () => {
+    const user = userEvent.setup();
+    const paused = downloadOf("paused");
+    api.accept.mockResolvedValue(acceptance);
+    api.change.mockResolvedValue(downloadOf("pending"));
+    await setup(paused, false);
+    await user.click(screen.getByRole("button", { name: "Devam et" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("checkbox"));
+    await user.click(within(dialog).getByRole("button", { name: "Kabul et ve devam et" }));
+    await waitFor(() => expect(api.change).toHaveBeenCalledWith(paused.id, "resume"));
+  });
+
+  it("lisans kabulü geri alınabilir", async () => {
+    const user = userEvent.setup();
+    api.revoke.mockResolvedValue(undefined);
+    await setup();
+    await user.click(screen.getByRole("button", { name: "Kabulü geri al" }));
+    expect(api.revoke).toHaveBeenCalledWith(KEY);
+    expect(await screen.findAllByText(/lisansını kabul etmeniz gerekir/)).toHaveLength(2);
   });
 
   it("işlem başarısızsa nedenini duyurur", async () => {

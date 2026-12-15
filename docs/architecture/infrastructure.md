@@ -114,7 +114,7 @@ AI engine macOS'ta Docker'a konmaz (bkz. ADR-003).
 | Backend ↔ Engine | Paylaşılan rastgele token (`BAZ_ENGINE_TOKEN`), engine yalnızca localhost |
 | Dosya yükleme | Uzantı + magic-byte doğrulaması, boyut limiti, rastgele dosya adı, ffprobe ile içerik doğrulama |
 | Komut çalıştırma | FFmpeg vb. her zaman argüman dizisiyle çağrılır; shell yok |
-| Model indirme | SHA-256 doğrulaması, izinli kaynak listesi, lisans onayı |
+| Model indirme | Yalnızca katalogdaki sabit revizyon, `BAZ_HF_ENDPOINT` üzerinden (ADR-028); SHA-256 doğrulaması ve indirmeden önce model başına lisans onayı (ADR-029) |
 | Uzak kod | `trust_remote_code=False` varsayılan; açmak için model başına açık kullanıcı onayı + uyarı |
 | Ses verisi | Kullanıcı izni olmadan dışarı gönderilmez; opsiyonel şifreli depolama (Phase 07) |
 
